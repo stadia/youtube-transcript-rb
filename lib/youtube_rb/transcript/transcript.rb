@@ -155,9 +155,7 @@ module YoutubeRb
         @language_code = language_code
         @is_generated = is_generated
         @translation_languages = translation_languages
-        @translation_languages_dict = translation_languages.each_with_object({}) do |tl, hash|
-          hash[tl.language_code] = tl.language
-        end
+        @translation_languages_dict = translation_languages.to_h { |tl| [tl.language_code, tl.language] }
       end
 
       # Fetch the actual transcript data
