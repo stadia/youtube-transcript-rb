@@ -110,10 +110,10 @@ module YoutubeRb
 
     # Raised when an invalid video ID is provided
     class InvalidVideoId < CouldNotRetrieveTranscript
-      CAUSE_MESSAGE = "You provided an invalid video id. Make sure you are using the video id and NOT the url!\n\n" \
-                      'Do NOT run: `YoutubeRb::Transcript.fetch("https://www.youtube.com/watch?v=1234")`' \
+      CAUSE_MESSAGE = "Provide an 11-character video ID using letters, digits, _ or -, NOT the URL!\n\n" \
+                      'Do NOT run: `YoutubeRb::Transcript.fetch("https://www.youtube.com/watch?v=dQw4w9WgXcQ")`' \
                       "\n" \
-                      'Instead run: `YoutubeRb::Transcript.fetch("1234")`'
+                      'Instead run: `YoutubeRb::Transcript.fetch("dQw4w9WgXcQ")`'
     end
 
     # Raised when YouTube blocks the request
