@@ -218,6 +218,11 @@ translated_transcript = transcript.translate('de')
 puts translated_transcript.fetch
 ```
 
+> **Known limitation:** YouTube currently answers many translated-caption requests with HTTP 429 even when the
+> original track downloads fine, so `fetch` on a translated transcript may raise `IpBlocked` although your IP is not
+> blocked. The Python original has the same open issue
+> ([jdepoix/youtube-transcript-api#572](https://github.com/jdepoix/youtube-transcript-api/issues/572)).
+
 ### By example
 
 ```ruby

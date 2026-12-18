@@ -17,6 +17,16 @@ contain breaking changes.
   message includes it. It never contains response bodies or caption URLs.
   (#8)
 
+### Changed
+
+- README notes that YouTube currently rejects many translated-caption
+  requests with HTTP 429, raised as `IpBlocked`. (#29)
+
+### Fixed
+
+- WebVTT output escapes `-->` inside cue text as `--&gt;`, so the cue is no
+  longer cut short when parsed (as in the Python original's #629). (#29)
+
 ## [0.4.0] - 2026-12-18
 
 ### Breaking changes
