@@ -62,7 +62,7 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
       expect(a_request(:get, watch_url)).to have_been_made.twice
     end
 
-    it "bounds the total attempts on blocked responses" do
+    it "bounds the total attempts on blocked responses", :invalid_arguments do
       [-1, 11, "3"].each do |count|
         expect { config_class.new(http_url: "http://proxy.test", retries_when_blocked: count) }
           .to raise_error(ArgumentError, /retries_when_blocked/)
@@ -172,7 +172,7 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
       expect(watch).to have_been_requested.once
     end
 
-    it "limits the retry budget" do
+    it "limits the retry budget", :invalid_arguments do
       [-1, 6, 1.5, nil].each do |value|
         expect { described_class.new(max_retries: value) }.to raise_error(ArgumentError)
       end
@@ -213,7 +213,7 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
   end
 
   describe "video ID validation" do
-    it "rejects invalid IDs before any request" do
+    it "rejects invalid IDs before any request", :invalid_arguments do
       [nil, 123, "", "short", "012345678901", "1234567890&", "1234567890\n", watch_url].each do |invalid|
         expect { api.list(invalid) }.to raise_error(YoutubeRb::Transcript::InvalidVideoId) do |error|
           expect(error.video_id).to eq(invalid)
@@ -222,7 +222,7 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
       expect(a_request(:any, /.*/)).not_to have_been_made
     end
 
-    it "continues after an invalid ID in a batch" do
+    it "continues after an invalid ID in a batch", :invalid_arguments do
       outcomes = {}
       results = api.fetch_all([nil, video_id], continue_on_error: true) { |id, result| outcomes[id] = result }
       expect(outcomes[nil]).to be_a(YoutubeRb::Transcript::InvalidVideoId)

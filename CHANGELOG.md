@@ -4,6 +4,14 @@ All notable changes to this gem are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); before 1.0, a minor version bump may
 contain breaking changes.
 
+## [Unreleased]
+
+### Added
+
+- RBS signatures for the public API in `sig/` (previously only `VERSION`),
+  checked with `rake rbs:validate` and against the specs with
+  `rake rbs:test`. (#27)
+
 ## [0.4.0] - 2026-12-18
 
 ### Breaking changes
@@ -66,5 +74,6 @@ contain breaking changes.
 
 - The gem ships only `lib/`, `sig/`, `LICENSE` and `README.md`. (#17)
 
+[Unreleased]: https://github.com/stadia/youtube-transcript-rb/compare/v0.4.0...HEAD
 [0.4.0]: https://github.com/stadia/youtube-transcript-rb/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/stadia/youtube-transcript-rb/releases/tag/v0.3.0

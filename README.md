@@ -509,6 +509,15 @@ To install this gem onto your local machine, run `bundle exec rake install`.
 bundle exec rspec
 ```
 
+### Type signatures
+
+RBS signatures live in `sig/`. Validate them, and check them against the specs at runtime:
+
+```
+bundle exec rake rbs:validate
+bundle exec rake rbs:test
+```
+
 ## Contributing
 
 Bug reports and pull requests are welcome on GitHub at https://github.com/stadia/youtube-transcript-rb.

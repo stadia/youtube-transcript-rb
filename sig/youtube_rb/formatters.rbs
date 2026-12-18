@@ -1,0 +1,47 @@
+module YoutubeRb
+  module Formatters
+    class Formatter
+      def format_transcript: (Transcript::FetchedTranscript transcript, **untyped options) -> String
+      def format_transcripts: (Array[Transcript::FetchedTranscript] transcripts, **untyped options) -> String
+    end
+
+    # options: width (Integer, default 79).
+    class PrettyPrintFormatter < Formatter
+    end
+
+    # options are passed to JSON.generate.
+    class JSONFormatter < Formatter
+    end
+
+    class TextFormatter < Formatter
+    end
+
+    # Base for SRT and WebVTT. The format_* hooks are protected in Ruby.
+    class TextBasedFormatter < TextFormatter
+      def format_timestamp: (Integer hours, Integer mins, Integer secs, Integer ms) -> String
+      def format_transcript_header: (Array[String] lines) -> String
+      def format_transcript_helper: (Integer index, String time_text, Transcript::TranscriptSnippet snippet) -> String
+
+      private
+
+      def seconds_to_timestamp: (Numeric | String | nil time) -> String
+    end
+
+    class SRTFormatter < TextBasedFormatter
+    end
+
+    class WebVTTFormatter < TextBasedFormatter
+    end
+
+    class FormatterLoader
+      TYPES: Hash[String, singleton(Formatter)]
+
+      class UnknownFormatterType < StandardError
+        def initialize: (String formatter_type) -> void
+      end
+
+      # Raises UnknownFormatterType for a name not in TYPES.
+      def load: (?String | Symbol formatter_type) -> Formatter
+    end
+  end
+end
