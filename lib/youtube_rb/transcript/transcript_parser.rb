@@ -31,7 +31,9 @@ module YoutubeRb
       # @param raw_data [String] the raw XML data from YouTube
       # @return [Array<TranscriptSnippet>] parsed transcript snippets
       def parse(raw_data)
-        doc = Nokogiri::XML(raw_data)
+        doc = Nokogiri::XML(raw_data) { |config| config.strict.nonet }
+        raise Nokogiri::XML::SyntaxError, "Expected a transcript root" unless doc.root&.name == "transcript"
+
         snippets = []
 
         doc.xpath("//text").each do |element|
