@@ -1,0 +1,115 @@
+module YoutubeRb
+  module Transcript
+    class Error < StandardError
+    end
+
+    class CouldNotRetrieveTranscript < Error
+      WATCH_URL: String
+
+      # Usually a String. InvalidVideoId keeps whatever value was passed in, such as nil.
+      @video_id: untyped
+
+      attr_reader video_id: untyped
+
+      def initialize: (untyped video_id) -> void
+      def cause_message: () -> String?
+
+      private
+
+      def build_error_message: () -> String
+      def github_referral: () -> String
+    end
+
+    class YouTubeDataUnparsable < CouldNotRetrieveTranscript
+      CAUSE_MESSAGE: String
+    end
+
+    class YouTubeRequestFailed < CouldNotRetrieveTranscript
+      CAUSE_MESSAGE: String
+
+      @reason: String
+
+      attr_reader reason: String
+
+      def initialize: (untyped video_id, Exception http_error) -> void
+      def cause_message: () -> String
+    end
+
+    class VideoUnplayable < CouldNotRetrieveTranscript
+      CAUSE_MESSAGE: String
+
+      @reason: String?
+      @sub_reasons: Array[String]
+
+      attr_reader reason: String?
+      attr_reader sub_reasons: Array[String]
+
+      def initialize: (untyped video_id, ?String? reason, ?Array[String] sub_reasons) -> void
+      def cause_message: () -> String
+    end
+
+    class VideoUnavailable < CouldNotRetrieveTranscript
+      CAUSE_MESSAGE: String
+    end
+
+    class InvalidVideoId < CouldNotRetrieveTranscript
+      CAUSE_MESSAGE: String
+    end
+
+    class RequestBlocked < CouldNotRetrieveTranscript
+      BASE_CAUSE_MESSAGE: String
+      CAUSE_MESSAGE: String
+    end
+
+    class IpBlocked < RequestBlocked
+      CAUSE_MESSAGE: String
+    end
+
+    class TooManyRequests < CouldNotRetrieveTranscript
+      CAUSE_MESSAGE: String
+    end
+
+    class TranscriptsDisabled < CouldNotRetrieveTranscript
+      CAUSE_MESSAGE: String
+    end
+
+    class AgeRestricted < CouldNotRetrieveTranscript
+      CAUSE_MESSAGE: String
+    end
+
+    class NotTranslatable < CouldNotRetrieveTranscript
+      CAUSE_MESSAGE: String
+    end
+
+    class TranslationLanguageNotAvailable < CouldNotRetrieveTranscript
+      CAUSE_MESSAGE: String
+    end
+
+    class FailedToCreateConsentCookie < CouldNotRetrieveTranscript
+      CAUSE_MESSAGE: String
+    end
+
+    class NoTranscriptFound < CouldNotRetrieveTranscript
+      CAUSE_MESSAGE: String
+
+      @requested_language_codes: Array[String]
+      @transcript_data: TranscriptList
+
+      attr_reader requested_language_codes: Array[String]
+
+      # The listing that was searched; its to_s is included in the message.
+      attr_reader transcript_data: TranscriptList
+
+      def initialize: (untyped video_id, Array[String] requested_language_codes, TranscriptList transcript_data) -> void
+      def cause_message: () -> String
+    end
+
+    class NoTranscriptAvailable < CouldNotRetrieveTranscript
+      CAUSE_MESSAGE: String
+    end
+
+    class PoTokenRequired < CouldNotRetrieveTranscript
+      CAUSE_MESSAGE: String
+    end
+  end
+end
