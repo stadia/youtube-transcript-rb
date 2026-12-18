@@ -162,8 +162,7 @@ RSpec.describe "Integration Tests", :integration do
           # YouTube currently answers translated (&tlang=) caption requests with HTTP 429 even when
           # the original track downloads fine; the Python original has the same open issue
           # (jdepoix/youtube-transcript-api#572).
-          skip "YouTube rejected the translated captions with HTTP 429 " \
-               "(known limitation jdepoix/youtube-transcript-api#572, or this IP is blocked)"
+          skip "HTTP 429 for translated captions: known limitation (upstream #572) or a blocked IP"
         end
       else
         skip "Transcript is not translatable"
