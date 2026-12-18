@@ -4,28 +4,32 @@ All notable changes to this gem are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); before 1.0, a minor version bump may
 contain breaking changes.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-18
 
 ### Added
 
 - RBS signatures for the public API in `sig/` (previously only `VERSION`),
   checked with `rake rbs:validate` and against the specs with
-  `rake rbs:test`. (#27)
+  `rake rbs:test`. (#28)
 - `YouTubeDataUnparsable#detail` says which response or field could not be
   parsed (for example `watch page has no INNERTUBE_API_KEY (N bytes, title:
   ...)` or `captionTracks[1] has an invalid languageCode`), and the error
-  message includes it. It never contains response bodies or caption URLs.
-  (#8)
+  message includes it as a `Details:` line. It never contains full response
+  bodies or caption URLs, only short excerpts such as the page title, the first
+  40 characters of a language code, or the XML parser's message. Every
+  `YouTubeDataUnparsable` raised by the gem now has a detail, so code that
+  matches the full message text will see the extra line; errors you construct
+  without a detail keep the previous message. (#31, reported in #8)
 
 ### Changed
 
 - README notes that YouTube currently rejects many translated-caption
-  requests with HTTP 429, raised as `IpBlocked`. (#29)
+  requests with HTTP 429, raised as `IpBlocked`. (#30)
 
 ### Fixed
 
 - WebVTT output escapes `-->` inside cue text as `--&gt;`, so the cue is no
-  longer cut short when parsed (as in the Python original's #629). (#29)
+  longer cut short when parsed (as in the Python original's #629). (#30)
 
 ## [0.4.0] - 2026-12-18
 
@@ -89,6 +93,6 @@ contain breaking changes.
 
 - The gem ships only `lib/`, `sig/`, `LICENSE` and `README.md`. (#17)
 
-[Unreleased]: https://github.com/stadia/youtube-transcript-rb/compare/v0.4.0...HEAD
+[0.5.0]: https://github.com/stadia/youtube-transcript-rb/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/stadia/youtube-transcript-rb/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/stadia/youtube-transcript-rb/releases/tag/v0.3.0

@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    youtube-transcript-rb (0.4.0)
+    youtube-transcript-rb (0.5.0)
       faraday (~> 2.0)
       faraday-follow_redirects (~> 0.3)
       nokogiri (~> 1.15)
@@ -187,7 +187,7 @@ CHECKSUMS
   unicode-emoji (4.3.0) sha256=11c02fa73290378c066bb0562cd4c87d8e1b706fbbe0059ca12746a4244de8ce
   uri (1.1.4) sha256=06e7fcaad4d0798128e6e083cd41f73fcfcc2e287b69bbcdabd8a61b01dc5099
   webmock (3.42.0) sha256=5479f4613b184727767b0b35e4d490b09de85caa4e04d7e5f7256917514877e2
-  youtube-transcript-rb (0.4.0)
+  youtube-transcript-rb (0.5.0)
 
 BUNDLED WITH
   4.0.23

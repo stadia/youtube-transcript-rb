@@ -25,7 +25,8 @@ module YoutubeRb
 
       @detail: String?
 
-      # Which response or field could not be parsed. Never contains response bodies or caption URLs.
+      # Which response or field could not be parsed. Never contains full response bodies or
+      # caption URLs, only short excerpts (page title, the start of a language code, the XML parser's message).
       attr_reader detail: String?
 
       def initialize: (untyped video_id, ?String? detail) -> void

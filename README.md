@@ -469,7 +469,7 @@ timeout per attempt. When YouTube keeps blocking, the first two are repeated up 
 
 Missing captions raise `TranscriptsDisabled`. Malformed player data, including a missing language code
 or invalid HTTPS caption URL, raises `YouTubeDataUnparsable`; its `detail` names the response or field
-(for example `captionTracks[1] has an invalid languageCode: "e n"`) without response bodies or caption URLs. With `fetch_all(continue_on_error: true)`,
+(for example `captionTracks[1] has an invalid languageCode: "e n"`) with short excerpts at most, never full response bodies or caption URLs. With `fetch_all(continue_on_error: true)`,
 these errors and invalid video IDs are reported to the block without stopping the remaining videos.
 
 ## Overwriting request defaults
