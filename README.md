@@ -451,10 +451,16 @@ All YouTube requests use HTTPS. The default Faraday connection uses `https_url`,
 `max_retries` defaults to 0 and allows up to 5 extra attempts per request for timeouts, connection
 failures and HTTP 500, 502, 503 or 504. This includes the read-only player POST. Delays start at
 0.25 seconds and double after each retry. Avoid stacking this with retries in a custom client.
+A proxy that refuses the tunnel with a 4xx status, such as 407 for bad credentials, is not retried.
 
 HTTP 429 and bot challenges do not use this budget. The separate `retries_when_blocked:` option on
 `GenericProxyConfig` retains the existing **total** attempt count for transcript listing (0 or 1
 means one attempt, maximum 10). Respect rate limits and stop requesting when blocked.
+
+Retries sleep on the calling thread, so plan timeouts for the worst case. A `fetch` makes three
+requests (watch page, player, transcript), each tried up to `max_retries + 1` times with a 30-second
+timeout per attempt. When YouTube keeps blocking, the first two are repeated up to
+`retries_when_blocked` times in total.
 
 Missing captions raise `TranscriptsDisabled`. Malformed player data, including a missing language code
 or invalid HTTPS caption URL, raises `YouTubeDataUnparsable`. With `fetch_all(continue_on_error: true)`,

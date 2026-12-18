@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "pp"
 
 RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
   let(:video_id) { "-sjI6xECTYo" }
@@ -31,15 +32,34 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
       expect(config.inspect).not_to include("secret")
     end
 
-    it "keeps credentials out of API and metadata inspection" do
-      proxied = described_class.new(proxy_config: config)
-      expect(proxied.inspect).not_to include("secret")
-      expect(proxied.list(video_id).first.inspect).not_to include("secret")
+    it "keeps credentials out of inspect, pp and to_s output" do
+      [0, 1].each do |max_retries|
+        proxied = described_class.new(proxy_config: config, max_retries: max_retries)
+        list = proxied.list(video_id)
+        connection = proxied.instance_variable_get(:@http_client)
+        [proxied, list, list.first, connection].each do |object|
+          expect(object.inspect).not_to include("secret")
+          expect(object.pretty_inspect).not_to include("secret")
+        end
+        proxy = (connection.respond_to?(:proxy) ? connection : connection.instance_variable_get(:@client)).proxy
+        expect(proxy.to_s).not_to include("secret")
+      end
     end
 
     it "prefers the HTTPS destination setting when both URLs are provided" do
       proxy = config_class.new(http_url: "http://fallback.test", https_url: "http://preferred.test")
       expect(proxy.to_faraday_options).to eq(proxy: "http://preferred.test")
+    end
+
+    it "repeats a blocked listing up to retries_when_blocked total attempts" do
+      blocked = { "playabilityStatus" => { "status" => "LOGIN_REQUIRED",
+                                           "reason" => "Sign in to confirm you're not a bot" } }
+      stub_request(:post, player_url).to_return(body: blocked.to_json)
+      proxy = config_class.new(http_url: "http://proxy.test", retries_when_blocked: 2)
+
+      expect { described_class.new(proxy_config: proxy).list(video_id) }
+        .to raise_error(YoutubeRb::Transcript::RequestBlocked)
+      expect(a_request(:get, watch_url)).to have_been_made.twice
     end
 
     it "bounds the total attempts on blocked responses" do
@@ -115,6 +135,28 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
       watch = stub_request(:get, watch_url).to_return(status: 500).then.to_return(body: html)
       result = described_class.new(http_client: client, max_retries: 1).fetch(video_id)
       expect(result.video_id).to eq(video_id)
+      expect(watch).to have_been_requested.twice
+    end
+
+    it "does not retry a proxy that refuses the tunnel" do
+      refusal = Net::HTTPClientException.new(
+        '407 "Proxy Authentication Required"',
+        Net::HTTPProxyAuthenticationRequired.new("1.1", "407", "Proxy Authentication Required")
+      )
+      watch = stub_request(:get, watch_url).to_raise(Faraday::ConnectionFailed.new(refusal))
+      expect { api.list(video_id) }.to raise_error(YoutubeRb::Transcript::YouTubeRequestFailed)
+      expect(watch).to have_been_requested.once
+      expect(Kernel).not_to have_received(:sleep)
+    end
+
+    it "retries a proxy that is temporarily unavailable" do
+      unavailable = Net::HTTPFatalError.new(
+        '503 "Service Unavailable"',
+        Net::HTTPServiceUnavailable.new("1.1", "503", "Service Unavailable")
+      )
+      watch = stub_request(:get, watch_url).to_raise(Faraday::ConnectionFailed.new(unavailable))
+                                           .then.to_return(body: html)
+      expect(api.fetch(video_id).snippets).to be_empty
       expect(watch).to have_been_requested.twice
     end
 

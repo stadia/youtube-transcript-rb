@@ -139,14 +139,23 @@ module YoutubeRb
       def build_default_http_client
         options = @proxy_config.respond_to?(:to_faraday_options) ? @proxy_config.to_faraday_options : {}
         Faraday.new(**options) do |conn|
-          # Faraday's default ProxyOptions inspection includes the URI and password.
-          conn.proxy&.define_singleton_method(:inspect) { "#<Faraday::ProxyOptions [REDACTED]>" } if options[:proxy]
+          redact_proxy(conn.proxy) if options[:proxy]
           conn.options.timeout = DEFAULT_TIMEOUT
           conn.options.open_timeout = DEFAULT_TIMEOUT
           conn.request :url_encoded
           conn.response :follow_redirects
           conn.adapter Faraday.default_adapter
         end
+      end
+
+      # Faraday's ProxyOptions prints its URI and password from #inspect, #to_s and, being a
+      # Struct, from #pretty_print. Redacting this one object covers every holder of the
+      # connection (API, fetcher, transcript metadata, retry wrapper) in console and pp output.
+      def redact_proxy(proxy)
+        redacted = "#<Faraday::ProxyOptions [REDACTED]>"
+        proxy.define_singleton_method(:inspect) { redacted }
+        proxy.define_singleton_method(:to_s) { redacted }
+        proxy.define_singleton_method(:pretty_print) { |q| q.text(redacted) }
       end
     end
   end
