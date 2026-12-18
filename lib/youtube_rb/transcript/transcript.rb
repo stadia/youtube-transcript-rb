@@ -179,7 +179,8 @@ module YoutubeRb
           snippets: snippets
         )
       rescue Nokogiri::XML::SyntaxError => e
-        raise YouTubeDataUnparsable.new(@video_id, "transcript XML: #{e.message.strip[0, 120]}")
+        # libxml2 messages can span several lines; keep the detail on one line.
+        raise YouTubeDataUnparsable.new(@video_id, "transcript XML: #{e.message.gsub(/\s+/, ' ').strip[0, 120]}")
       end
 
       # Check if this transcript can be translated

@@ -75,8 +75,15 @@ module YoutubeRb
           code = object(entry, "#{key}[#{index}]")["languageCode"]
           next if code.is_a?(String) && /\A[\w-]+\z/.match?(code)
 
-          unparsable("#{key}[#{index}] has an invalid languageCode: #{code.inspect[0, 40]}")
+          unparsable("#{key}[#{index}] #{language_code_problem(code)}")
         end
+      end
+
+      def language_code_problem(code)
+        return "has no languageCode" if code.nil?
+        return "has an invalid languageCode (#{code.class})" unless code.is_a?(String)
+
+        "has an invalid languageCode: #{code[0, 40].inspect}"
       end
 
       def https_url?(url)

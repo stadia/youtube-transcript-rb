@@ -21,6 +21,15 @@ RSpec.describe YoutubeRb::Transcript::YouTubeDataUnparsable do
     stub_request(:get, track_url).to_return(body: "<transcript/>")
   end
 
+  # WebMock turns a nil body into "", so a hand-made client is needed to return nil.
+  def client_returning(watch:, player:)
+    response = Struct.new(:status, :body)
+    client = Object.new
+    client.define_singleton_method(:get) { |_url, &_block| response.new(200, watch) }
+    client.define_singleton_method(:post) { |_url, &_block| response.new(200, player) }
+    client
+  end
+
   def detail_of
     yield
     raise "expected YouTubeDataUnparsable"
@@ -50,9 +59,21 @@ RSpec.describe YoutubeRb::Transcript::YouTubeDataUnparsable do
       stub_request(:get, watch_url).to_return(body: "<html></html>")
       expect(detail_of { api.list(video_id) }).to eq("watch page has no INNERTUBE_API_KEY (13 bytes, title: none)")
     end
+
+    it "reports a response without a body" do
+      client = client_returning(watch: nil, player: player.to_json)
+      api = YoutubeRb::Transcript::YouTubeTranscriptApi.new(http_client: client)
+      expect(detail_of { api.list(video_id) }).to eq("watch page response has no body")
+    end
   end
 
   describe "player response" do
+    it "reports a response without a body" do
+      client = client_returning(watch: html, player: nil)
+      api = YoutubeRb::Transcript::YouTubeTranscriptApi.new(http_client: client)
+      expect(detail_of { api.list(video_id) }).to eq("player response has no body")
+    end
+
     it "reports a body that is not JSON without echoing it" do
       stub_request(:post, player_url).to_return(body: "<html>secret page</html>")
       detail = detail_of { api.list(video_id) }
@@ -80,8 +101,12 @@ RSpec.describe YoutubeRb::Transcript::YouTubeDataUnparsable do
           'captionTracks[1] has an invalid languageCode: "e n"',
         { "captionTracks" => [track.merge("baseUrl" => track_url.sub("https", "http"))] } =>
           "captionTracks[0] has no valid HTTPS baseUrl",
+        { "captionTracks" => [track.merge("languageCode" => "#{'x' * 50}!")] } =>
+          "captionTracks[0] has an invalid languageCode: #{('x' * 40).inspect}",
+        { "captionTracks" => [track.merge("languageCode" => { "nested" => "x" * 50 })] } =>
+          "captionTracks[0] has an invalid languageCode (Hash)",
         { "translationLanguages" => [{ "languageName" => {} }] } =>
-          "translationLanguages[0] has an invalid languageCode: nil"
+          "translationLanguages[0] has no languageCode"
       }.each do |change, expected|
         response = { "captions" => { "playerCaptionsTracklistRenderer" => renderer.merge(change) } }
         stub_request(:post, player_url).to_return(body: response.to_json)
@@ -98,9 +123,12 @@ RSpec.describe YoutubeRb::Transcript::YouTubeDataUnparsable do
       expect(detail_of { api.fetch(video_id) }).to eq("transcript XML: Expected a transcript root")
     end
 
-    it "reports a response without a body" do
-      stub_request(:get, track_url).to_return(body: nil)
-      expect(detail_of { api.fetch(video_id) }).to start_with("transcript XML: ")
+    it "keeps a multi-line parser message on one line" do
+      stub_request(:get, track_url).to_return(body: "<transcript><a></b></c>")
+      detail = detail_of { api.fetch(video_id) }
+      expect(detail).to start_with("transcript XML: Multiple errors encountered: 1:20: FATAL: ")
+      expect(detail).not_to match(/\s{2}|\n/)
+      expect(detail.length).to be <= "transcript XML: ".length + 120
     end
   end
 end

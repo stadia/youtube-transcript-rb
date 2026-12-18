@@ -25,6 +25,7 @@ module YoutubeRb
 
       def object: (untyped value, String field) -> Hash[String, untyped]
       def entries: (String key) -> Array[Hash[String, untyped]]
+      def language_code_problem: (untyped code) -> String
       def https_url?: (untyped url) -> bool
       def unparsable: (String detail) -> bot
     end
