@@ -55,6 +55,8 @@ module YoutubeRb
         api_key = extract_innertube_api_key(html, video_id)
         innertube_data = fetch_innertube_data(video_id, api_key)
         extract_captions_json(innertube_data, video_id)
+      # Transport failures arrive as YouTubeRequestFailed (see HttpRequest), not RequestBlocked,
+      # so they end the attempts instead of being retried as a block.
       rescue RequestBlocked => e
         retries = @proxy_config.respond_to?(:retries_when_blocked) ? @proxy_config.retries_when_blocked : 0
         return fetch_captions_json(video_id, try_number: try_number + 1) if try_number + 1 < retries
