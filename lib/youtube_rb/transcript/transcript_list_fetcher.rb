@@ -36,6 +36,8 @@ module YoutubeRb
       # @return [TranscriptList] the list of available transcripts
       # @raise [CouldNotRetrieveTranscript] if transcripts cannot be retrieved
       def fetch(video_id)
+        raise InvalidVideoId, video_id unless video_id.is_a?(String) && video_id.ascii_only? && /\A[\w-]{11}\z/.match?(video_id)
+
         TranscriptList.build(
           http_client: @http_client,
           video_id: video_id,
@@ -48,20 +50,22 @@ module YoutubeRb
       # Fetch captions JSON with retry support
       #
       # @param video_id [String] the YouTube video ID
-      # @param try_number [Integer] current retry attempt
       # @return [Hash] the captions JSON
-      def fetch_captions_json(video_id, try_number: 0)
-        html = fetch_video_html(video_id)
-        api_key = extract_innertube_api_key(html, video_id)
-        innertube_data = fetch_innertube_data(video_id, api_key)
-        extract_captions_json(innertube_data, video_id)
-      # Transport failures arrive as YouTubeRequestFailed (see HttpRequest), not RequestBlocked,
-      # so they end the attempts instead of being retried as a block.
-      rescue RequestBlocked => e
-        retries = @proxy_config.respond_to?(:retries_when_blocked) ? @proxy_config.retries_when_blocked : 0
-        return fetch_captions_json(video_id, try_number: try_number + 1) if try_number + 1 < retries
+      def fetch_captions_json(video_id)
+        attempts = 0
+        begin
+          attempts += 1
+          html = fetch_video_html(video_id)
+          api_key = extract_innertube_api_key(html, video_id)
+          extract_captions_json(fetch_innertube_data(video_id, api_key), video_id)
+        # Transport failures arrive as YouTubeRequestFailed (see HttpRequest), not RequestBlocked,
+        # so they end the attempts instead of being retried as a block.
+        rescue RequestBlocked
+          # Legacy retries_when_blocked counts the first attempt, unlike max_retries.
+          retry if @proxy_config.respond_to?(:retries_when_blocked) && attempts < @proxy_config.retries_when_blocked
 
-        raise e
+          raise
+        end
       end
 
       # Extract the INNERTUBE_API_KEY from the video page HTML
@@ -87,12 +91,9 @@ module YoutubeRb
       # @return [Hash] the captions JSON
       # @raise [TranscriptsDisabled] if no captions are available
       def extract_captions_json(innertube_data, video_id)
-        assert_playability(innertube_data["playabilityStatus"], video_id)
-
-        captions_json = innertube_data.dig("captions", "playerCaptionsTracklistRenderer")
-        raise TranscriptsDisabled, video_id if captions_json.nil? || !captions_json.key?("captionTracks")
-
-        captions_json
+        data = PlayerData.new(innertube_data, video_id)
+        assert_playability(data.playability, video_id)
+        data.captions
       end
 
       # Assert that the video is playable
@@ -116,15 +117,10 @@ module YoutubeRb
           end
         end
 
-        if status == PlayabilityStatus::ERROR && reason == PlayabilityFailedReason::VIDEO_UNAVAILABLE
-          raise InvalidVideoId, video_id if video_id.start_with?("http://") || video_id.start_with?("https://")
-
-          raise VideoUnavailable, video_id
-        end
+        raise VideoUnavailable, video_id if status == PlayabilityStatus::ERROR && reason == PlayabilityFailedReason::VIDEO_UNAVAILABLE
 
         # Extract subreasons for more detailed error messages
-        subreasons = playability_status_data.dig("errorScreen", "playerErrorMessageRenderer", "subreason", "runs") || []
-        subreason_texts = subreasons.map { |run| run["text"] || "" }
+        subreason_texts = PlayerData.subreasons(playability_status_data)
 
         raise VideoUnplayable.new(video_id, reason, subreason_texts)
       end
@@ -177,6 +173,8 @@ module YoutubeRb
           end
         end
 
+        raise YouTubeDataUnparsable, video_id unless body.is_a?(String)
+
         CGI.unescapeHTML(body)
       end
 
@@ -194,6 +192,8 @@ module YoutubeRb
             req.body = JSON.generate({ "context" => INNERTUBE_CONTEXT, "videoId" => video_id })
           end
         end
+
+        raise YouTubeDataUnparsable, video_id unless body.is_a?(String)
 
         JSON.parse(body)
       rescue JSON::ParserError
