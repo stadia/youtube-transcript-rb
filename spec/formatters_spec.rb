@@ -157,8 +157,22 @@ RSpec.describe YoutubeRb::Formatters do
     end
   end
 
+  shared_examples "timestamp rounding" do |separator|
+    it "carries rounded milliseconds into seconds, minutes and hours" do
+      snippets = [0.9996, 3599.9996].map do |start|
+        YoutubeRb::Transcript::TranscriptSnippet.new(text: "test", start: start, duration: 59.0)
+      end
+      output = formatter.format_transcript(create_transcript(snippets: snippets))
+
+      expect(output).to include("00:00:01#{separator}000 --> 00:01:00#{separator}000",
+                                "01:00:00#{separator}000 --> 01:00:59#{separator}000")
+    end
+  end
+
   describe YoutubeRb::Formatters::SRTFormatter do
     let(:formatter) { described_class.new }
+
+    it_behaves_like "timestamp rounding", ","
 
     describe "#format_transcript" do
       let(:result) { formatter.format_transcript(transcript) }
@@ -230,6 +244,8 @@ RSpec.describe YoutubeRb::Formatters do
 
   describe YoutubeRb::Formatters::WebVTTFormatter do
     let(:formatter) { described_class.new }
+
+    it_behaves_like "timestamp rounding", "."
 
     describe "#format_transcript" do
       let(:result) { formatter.format_transcript(transcript) }
