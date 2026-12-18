@@ -168,11 +168,10 @@ module YoutubeRb
       def fetch(preserve_formatting: false)
         raise PoTokenRequired, @video_id if @url.include?("&exp=xpe")
 
-        response = fetch_response
-        raise_http_errors(response)
+        body = HttpRequest.body(@video_id) { @http_client.get(@url) }
 
         parser = TranscriptParser.new(preserve_formatting: preserve_formatting)
-        snippets = parser.parse(response.body)
+        snippets = parser.parse(body)
 
         FetchedTranscript.new(
           video_id: @video_id,
@@ -223,23 +222,6 @@ module YoutubeRb
       def to_s
         translation_desc = translatable? ? "[TRANSLATABLE]" : ""
         "#{@language_code} (\"#{@language}\")#{translation_desc}"
-      end
-
-      private
-
-      def fetch_response
-        @http_client.get(@url)
-      rescue Faraday::Error => e
-        raise YouTubeRequestFailed.new(@video_id, e)
-      end
-
-      def raise_http_errors(response)
-        case response.status
-        when 429
-          raise IpBlocked, @video_id
-        when 400..599
-          raise YouTubeRequestFailed.new(@video_id, StandardError.new("HTTP #{response.status}"))
-        end
       end
     end
   end
