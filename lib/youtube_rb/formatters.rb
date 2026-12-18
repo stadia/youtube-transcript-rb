@@ -156,13 +156,11 @@ module YoutubeRb
       # @param time [Float] Time in seconds
       # @return [String] Formatted timestamp
       def seconds_to_timestamp(time)
-        time = time.to_f
-        hours, remainder = time.divmod(3600)
-        mins, secs_float = remainder.divmod(60)
-        secs = secs_float.to_i
-        ms = ((time - time.to_i) * 1000).round
+        seconds, ms = (time.to_f * 1000).round.divmod(1000)
+        minutes, secs = seconds.divmod(60)
+        hours, mins = minutes.divmod(60)
 
-        format_timestamp(hours.to_i, mins.to_i, secs, ms)
+        format_timestamp(hours, mins, secs, ms)
       end
     end
 
