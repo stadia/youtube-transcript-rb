@@ -1,5 +1,8 @@
 module YoutubeRb
   module Formatters
+    # Every subclass overrides these methods without calling super, and RBS runtime checks
+    # (rake rbs:test) only hook the class that declares a method. So the signatures are
+    # repeated in each class that defines the method; do not remove them as duplicates.
     class Formatter
       def format_transcript: (Transcript::FetchedTranscript transcript, **untyped options) -> String
       def format_transcripts: (Array[Transcript::FetchedTranscript] transcripts, **untyped options) -> String
@@ -7,17 +10,24 @@ module YoutubeRb
 
     # options: width (Integer, default 79).
     class PrettyPrintFormatter < Formatter
+      def format_transcript: (Transcript::FetchedTranscript transcript, **untyped options) -> String
+      def format_transcripts: (Array[Transcript::FetchedTranscript] transcripts, **untyped options) -> String
     end
 
     # options are passed to JSON.generate.
     class JSONFormatter < Formatter
+      def format_transcript: (Transcript::FetchedTranscript transcript, **untyped options) -> String
+      def format_transcripts: (Array[Transcript::FetchedTranscript] transcripts, **untyped options) -> String
     end
 
     class TextFormatter < Formatter
+      def format_transcript: (Transcript::FetchedTranscript transcript, **untyped options) -> String
+      def format_transcripts: (Array[Transcript::FetchedTranscript] transcripts, **untyped options) -> String
     end
 
     # Base for SRT and WebVTT. The format_* hooks are protected in Ruby.
     class TextBasedFormatter < TextFormatter
+      def format_transcript: (Transcript::FetchedTranscript transcript, **untyped options) -> String
       def format_timestamp: (Integer hours, Integer mins, Integer secs, Integer ms) -> String
       def format_transcript_header: (Array[String] lines) -> String
       def format_transcript_helper: (Integer index, String time_text, Transcript::TranscriptSnippet snippet) -> String
@@ -28,9 +38,15 @@ module YoutubeRb
     end
 
     class SRTFormatter < TextBasedFormatter
+      def format_timestamp: (Integer hours, Integer mins, Integer secs, Integer ms) -> String
+      def format_transcript_header: (Array[String] lines) -> String
+      def format_transcript_helper: (Integer index, String time_text, Transcript::TranscriptSnippet snippet) -> String
     end
 
     class WebVTTFormatter < TextBasedFormatter
+      def format_timestamp: (Integer hours, Integer mins, Integer secs, Integer ms) -> String
+      def format_transcript_header: (Array[String] lines) -> String
+      def format_transcript_helper: (Integer index, String time_text, Transcript::TranscriptSnippet snippet) -> String
     end
 
     class FormatterLoader

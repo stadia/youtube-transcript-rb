@@ -16,7 +16,7 @@ namespace :rbs do
     env = {
       "RUBYOPT" => "#{ENV.fetch('RUBYOPT', '')} -rrbs/test/setup".strip,
       "RBS_TEST_TARGET" => "YoutubeRb::*",
-      "RBS_TEST_OPT" => "-I sig",
+      "RBS_TEST_OPT" => "-I #{File.expand_path('sig', __dir__)}",
       "RBS_TEST_DOUBLE_SUITE" => "rspec",
       "RBS_TEST_LOGLEVEL" => "error",
       "RBS_TEST_SAMPLE_SIZE" => "ALL"

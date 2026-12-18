@@ -1,5 +1,6 @@
 # Internal helpers. They are private constants in Ruby and not part of the public API;
-# the signatures exist so the library itself can be type-checked.
+# the signatures exist so the library itself can be type-checked (rake rbs:validate and
+# rake rbs:test). This file is not shipped in the gem; see the gemspec.
 module YoutubeRb
   module Transcript
     module HttpRequest
