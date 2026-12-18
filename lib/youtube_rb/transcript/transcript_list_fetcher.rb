@@ -55,9 +55,8 @@ module YoutubeRb
         api_key = extract_innertube_api_key(html, video_id)
         innertube_data = fetch_innertube_data(video_id, api_key)
         extract_captions_json(innertube_data, video_id)
-      rescue Faraday::Error => e
-        # A transport failure during a retry ends the retries; it is not a block.
-        raise YouTubeRequestFailed.new(video_id, e)
+      # Transport failures arrive as YouTubeRequestFailed (see HttpRequest), not RequestBlocked,
+      # so they end the attempts instead of being retried as a block.
       rescue RequestBlocked => e
         retries = @proxy_config.respond_to?(:retries_when_blocked) ? @proxy_config.retries_when_blocked : 0
         return fetch_captions_json(video_id, try_number: try_number + 1) if try_number + 1 < retries
@@ -172,12 +171,13 @@ module YoutubeRb
         # Add consent cookie if we have one
         headers["Cookie"] = "CONSENT=#{@consent_value}" if @consent_value
 
-        response = @http_client.get(url) do |req|
-          headers.each { |k, v| req.headers[k] = v }
+        body = HttpRequest.body(video_id) do
+          @http_client.get(url) do |req|
+            headers.each { |k, v| req.headers[k] = v }
+          end
         end
 
-        raise_http_errors(response, video_id)
-        CGI.unescapeHTML(response.body)
+        CGI.unescapeHTML(body)
       end
 
       # Fetch data from the Innertube API
@@ -188,33 +188,16 @@ module YoutubeRb
       def fetch_innertube_data(video_id, api_key)
         url = format(INNERTUBE_API_URL, api_key: api_key)
 
-        response = @http_client.post(url) do |req|
-          req.headers["Content-Type"] = "application/json"
-          req.body = JSON.generate({
-                                     "context" => INNERTUBE_CONTEXT,
-                                     "videoId" => video_id
-                                   })
+        body = HttpRequest.body(video_id) do
+          @http_client.post(url) do |req|
+            req.headers["Content-Type"] = "application/json"
+            req.body = JSON.generate({ "context" => INNERTUBE_CONTEXT, "videoId" => video_id })
+          end
         end
 
-        raise_http_errors(response, video_id)
-        JSON.parse(response.body)
+        JSON.parse(body)
       rescue JSON::ParserError
         raise YouTubeDataUnparsable, video_id
-      end
-
-      # Raise appropriate errors for HTTP responses
-      #
-      # @param response [Faraday::Response] the HTTP response
-      # @param video_id [String] the video ID
-      # @raise [IpBlocked] for 429 responses
-      # @raise [YouTubeRequestFailed] for other error responses
-      def raise_http_errors(response, video_id)
-        case response.status
-        when 429
-          raise IpBlocked, video_id
-        when 400..599
-          raise YouTubeRequestFailed.new(video_id, StandardError.new("HTTP #{response.status}"))
-        end
       end
     end
   end

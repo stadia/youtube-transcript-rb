@@ -100,6 +100,45 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
         .to_return(status: 200, body: sample_transcript_xml)
     end
 
+    shared_examples "HTTP error handling" do |endpoint|
+      it "reports rate limiting on the #{endpoint} with the video ID" do
+        request_stub.to_return(status: 429)
+        expect { api.fetch(video_id) }.to raise_error(YoutubeRb::Transcript::IpBlocked) do |error|
+          expect(error.video_id).to eq(video_id)
+        end
+      end
+
+      [403, 503].each do |status|
+        it "reports HTTP #{status} on the #{endpoint} with the video ID and status" do
+          request_stub.to_return(status: status)
+          expect { api.fetch(video_id) }.to raise_error(YoutubeRb::Transcript::YouTubeRequestFailed) do |error|
+            expect(error.video_id).to eq(video_id)
+            expect(error.reason).to eq("HTTP #{status}")
+          end
+        end
+      end
+
+      it "preserves the cause of a transport failure on the #{endpoint}" do
+        request_stub.to_raise(Faraday::ConnectionFailed.new("offline"))
+        expect { api.fetch(video_id) }.to raise_error(YoutubeRb::Transcript::YouTubeRequestFailed) do |error|
+          expect(error.video_id).to eq(video_id)
+          expect(error.cause).to be_a(Faraday::ConnectionFailed)
+        end
+      end
+    end
+
+    it_behaves_like "HTTP error handling", "watch page" do
+      let(:request_stub) { stub_request(:get, watch_url) }
+    end
+
+    it_behaves_like "HTTP error handling", "Innertube" do
+      let(:request_stub) { stub_request(:post, innertube_url) }
+    end
+
+    it_behaves_like "HTTP error handling", "transcript" do
+      let(:request_stub) { stub_request(:get, transcript_url) }
+    end
+
     it "returns a FetchedTranscript" do
       result = api.fetch(video_id)
       expect(result).to be_a(YoutubeRb::Transcript::FetchedTranscript)

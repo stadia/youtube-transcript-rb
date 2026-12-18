@@ -2,6 +2,7 @@
 
 require_relative "transcript/settings"
 require_relative "transcript/errors"
+require_relative "transcript/http_request"
 require_relative "transcript/transcript_parser"
 require_relative "transcript/transcript"
 require_relative "transcript/transcript_list"
