@@ -213,8 +213,11 @@ module YoutubeRb
         "WEBVTT\n\n#{lines.join("\n\n")}\n"
       end
 
+      # '-->' inside cue text ends the cue, so the text after it is lost when the output is
+      # parsed. Escape it as the WebVTT spec allows; players render it back as '-->'.
+      # https://www.w3.org/TR/webvtt1/#webvtt-cue-text-span (same as the Python original's #629)
       def format_transcript_helper(index, time_text, snippet)
-        "#{time_text}\n#{snippet.text}"
+        "#{time_text}\n#{snippet.text.gsub('-->', '--&gt;')}"
       end
     end
 

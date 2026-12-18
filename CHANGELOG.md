@@ -4,6 +4,18 @@ All notable changes to this gem are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); before 1.0, a minor version bump may
 contain breaking changes.
 
+## [Unreleased]
+
+### Fixed
+
+- WebVTT output escapes `-->` inside cue text as `--&gt;`, so the cue is no
+  longer cut short when parsed (as in the Python original's #629). (#29)
+
+### Changed
+
+- README notes that YouTube currently rejects many translated-caption
+  requests with HTTP 429, raised as `IpBlocked`. (#29)
+
 ## [0.4.0] - 2026-12-18
 
 ### Breaking changes
@@ -66,5 +78,6 @@ contain breaking changes.
 
 - The gem ships only `lib/`, `sig/`, `LICENSE` and `README.md`. (#17)
 
+[Unreleased]: https://github.com/stadia/youtube-transcript-rb/compare/v0.4.0...HEAD
 [0.4.0]: https://github.com/stadia/youtube-transcript-rb/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/stadia/youtube-transcript-rb/releases/tag/v0.3.0

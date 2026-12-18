@@ -34,7 +34,7 @@ RSpec.describe "Integration Tests", :integration do
       it "fetches available transcripts for a video" do
         transcript_list = api.list(ted_talk_video_id)
 
-        expect(transcript_list).to be_a(YoutubeRb::Transcript::TranscriptMetadataList)
+        expect(transcript_list).to be_a(YoutubeRb::Transcript::TranscriptList)
         expect(transcript_list.video_id).to eq(ted_talk_video_id)
         expect(transcript_list.count).to be > 0
 
@@ -61,7 +61,7 @@ RSpec.describe "Integration Tests", :integration do
         expect(transcript.snippets).not_to be_empty
 
         first_snippet = transcript.first
-        expect(first_snippet).to be_a(YoutubeRb::Transcript::TranscriptMetadataSnippet)
+        expect(first_snippet).to be_a(YoutubeRb::Transcript::TranscriptSnippet)
         expect(first_snippet.text).to be_a(String)
         expect(first_snippet.start).to be_a(Float)
         expect(first_snippet.duration).to be_a(Float)
@@ -129,7 +129,7 @@ RSpec.describe "Integration Tests", :integration do
       it "provides convenience method for listing transcripts" do
         transcript_list = described_class.list(ted_talk_video_id)
 
-        expect(transcript_list).to be_a(YoutubeRb::Transcript::TranscriptMetadataList)
+        expect(transcript_list).to be_a(YoutubeRb::Transcript::TranscriptList)
         expect(transcript_list.count).to be > 0
       end
     end
@@ -159,7 +159,10 @@ RSpec.describe "Integration Tests", :integration do
         rescue YoutubeRb::Transcript::TranslationLanguageNotAvailable
           skip "Spanish translation not available for this video"
         rescue YoutubeRb::Transcript::IpBlocked
-          skip "IP blocked by YouTube - try again later or use a proxy"
+          # YouTube currently answers translated (&tlang=) caption requests with HTTP 429 even when
+          # the original track downloads fine; the Python original has the same open issue
+          # (jdepoix/youtube-transcript-api#572).
+          skip "YouTube rejected the translated captions with HTTP 429 (known limitation)"
         end
       else
         skip "Transcript is not translatable"
@@ -267,12 +270,12 @@ RSpec.describe "Integration Tests", :integration do
       expect(transcript).to respond_to(:select)
       expect(transcript).to respond_to(:first)
       # NOTE: Enumerable doesn't provide #last by default, but we can use to_a.last
-      expect(transcript.to_a.last).to be_a(YoutubeRb::Transcript::TranscriptMetadataSnippet)
+      expect(transcript.to_a.last).to be_a(YoutubeRb::Transcript::TranscriptSnippet)
     end
 
     it "is indexable" do
-      expect(transcript[0]).to be_a(YoutubeRb::Transcript::TranscriptMetadataSnippet)
-      expect(transcript[-1]).to be_a(YoutubeRb::Transcript::TranscriptMetadataSnippet)
+      expect(transcript[0]).to be_a(YoutubeRb::Transcript::TranscriptSnippet)
+      expect(transcript[-1]).to be_a(YoutubeRb::Transcript::TranscriptSnippet)
     end
 
     it "has length" do
