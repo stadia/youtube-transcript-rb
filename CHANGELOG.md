@@ -6,15 +6,26 @@ contain breaking changes.
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- WebVTT output escapes `-->` inside cue text as `--&gt;`, so the cue is no
-  longer cut short when parsed (as in the Python original's #629). (#29)
+- RBS signatures for the public API in `sig/` (previously only `VERSION`),
+  checked with `rake rbs:validate` and against the specs with
+  `rake rbs:test`. (#27)
+- `YouTubeDataUnparsable#detail` says which response or field could not be
+  parsed (for example `watch page has no INNERTUBE_API_KEY (N bytes, title:
+  ...)` or `captionTracks[1] has an invalid languageCode`), and the error
+  message includes it. It never contains response bodies or caption URLs.
+  (#8)
 
 ### Changed
 
 - README notes that YouTube currently rejects many translated-caption
   requests with HTTP 429, raised as `IpBlocked`. (#29)
+
+### Fixed
+
+- WebVTT output escapes `-->` inside cue text as `--&gt;`, so the cue is no
+  longer cut short when parsed (as in the Python original's #629). (#29)
 
 ## [0.4.0] - 2026-12-18
 

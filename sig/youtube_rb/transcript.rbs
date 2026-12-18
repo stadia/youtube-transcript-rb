@@ -1,4 +1,236 @@
 module YoutubeRb
-    VERSION: String
-    # See the writing guide of rbs: https://github.com/ruby/rbs#guides
+  VERSION: String
+
+  module Transcript
+    # The part of an HTTP response this gem reads. Faraday::Response satisfies it.
+    interface _HttpResponse
+      def status: () -> Integer
+      def body: () -> String?
+    end
+
+    # The part of an HTTP client this gem calls. Faraday::Connection satisfies it.
+    # The block receives the request object to set headers and the body.
+    interface _HttpClient
+      def get: (String url) ?{ (untyped request) -> void } -> _HttpResponse
+      def post: (String url) ?{ (untyped request) -> void } -> _HttpResponse
+    end
+
+    WATCH_URL: String
+    INNERTUBE_API_URL: String
+    INNERTUBE_CONTEXT: Hash[String, Hash[String, String]]
+
+    # Shortcut for YouTubeTranscriptApi.new.fetch.
+    def self.fetch: (String video_id, ?languages: Array[String], ?preserve_formatting: bool) -> FetchedTranscript
+
+    # Shortcut for YouTubeTranscriptApi.new.list.
+    def self.list: (String video_id) -> TranscriptList
+
+    class YouTubeTranscriptApi
+      DEFAULT_TIMEOUT: Integer
+
+      @proxy_config: GenericProxyConfig?
+      @http_client: _HttpClient
+      @fetcher: TranscriptListFetcher
+
+      # max_retries: extra attempts per request for transient failures (0..5).
+      # proxy_config only applies to the default client, not to an injected http_client.
+      def initialize: (?http_client: _HttpClient?, ?proxy_config: GenericProxyConfig?, ?max_retries: Integer) -> void
+
+      # Raises InvalidVideoId before any request unless video_id is an 11-character ASCII ID.
+      def fetch: (String video_id, ?languages: Array[String], ?preserve_formatting: bool) -> FetchedTranscript
+
+      def list: (String video_id) -> TranscriptList
+
+      # With continue_on_error: true, failures are yielded as CouldNotRetrieveTranscript
+      # and left out of the result.
+      def fetch_all: (Array[String] video_ids, ?languages: Array[String], ?preserve_formatting: bool, ?continue_on_error: bool) ?{ (String video_id, FetchedTranscript | CouldNotRetrieveTranscript result) -> void } -> Hash[String, FetchedTranscript]
+
+      private
+
+      def build_default_http_client: () -> _HttpClient
+      def redact_proxy: (untyped proxy) -> void
+    end
+
+    class GenericProxyConfig
+      @retries_when_blocked: Integer
+      @url: String
+
+      # Total listing attempts (not extra retries) when YouTube answers with 429 or a bot challenge.
+      attr_reader retries_when_blocked: Integer
+
+      # https_url takes precedence over http_url. Raises ArgumentError for a malformed URL
+      # or a retries_when_blocked outside 0..10.
+      def initialize: (?http_url: String?, ?https_url: String?, ?retries_when_blocked: Integer) -> void
+
+      def to_faraday_options: () -> { proxy: String }
+      def inspect: () -> String
+
+      private
+
+      def validate_url: (untyped url) -> String
+    end
+
+    module PlayabilityStatus
+      OK: String
+      ERROR: String
+      LOGIN_REQUIRED: String
+    end
+
+    module PlayabilityFailedReason
+      BOT_DETECTED: String
+      AGE_RESTRICTED: String
+      VIDEO_UNAVAILABLE: String
+    end
+
+    class TranscriptListFetcher
+      @http_client: _HttpClient
+      @proxy_config: GenericProxyConfig?
+      @consent_value: String?
+
+      def initialize: (http_client: _HttpClient, ?proxy_config: GenericProxyConfig?) -> void
+      def fetch: (String video_id) -> TranscriptList
+
+      private
+
+      def fetch_captions_json: (String video_id) -> Hash[String, untyped]
+      def extract_innertube_api_key: (String html, String video_id) -> String
+      def extract_captions_json: (untyped innertube_data, String video_id) -> Hash[String, untyped]
+      def assert_playability: (Hash[String, untyped]? playability_status_data, String video_id) -> void
+      def create_consent_cookie: (String html, String video_id) -> void
+      def fetch_video_html: (String video_id) -> String
+      def fetch_html: (String video_id) -> String
+      def fetch_innertube_data: (String video_id, String api_key) -> untyped
+    end
+
+    class TranscriptList
+      include Enumerable[TranscriptMetadata]
+
+      @video_id: String
+      @manually_created_transcripts: Hash[String, TranscriptMetadata]
+      @generated_transcripts: Hash[String, TranscriptMetadata]
+      @translation_languages: Array[TranslationLanguage]
+
+      attr_reader video_id: String
+
+      # Raises YouTubeDataUnparsable for malformed tracks or translation languages.
+      def self.build: (http_client: _HttpClient, video_id: String, captions_json: Hash[String, untyped]) -> TranscriptList
+
+      def initialize: (video_id: String, manually_created_transcripts: Hash[String, TranscriptMetadata], generated_transcripts: Hash[String, TranscriptMetadata], translation_languages: Array[TranslationLanguage]) -> void
+
+      def each: () { (TranscriptMetadata transcript) -> void } -> void
+              | () -> Enumerator[TranscriptMetadata, void]
+
+      # Manually created transcripts take precedence. Raises NoTranscriptFound.
+      def find_transcript: (Array[String] language_codes) -> TranscriptMetadata
+      def find_generated_transcript: (Array[String] language_codes) -> TranscriptMetadata
+      def find_manually_created_transcript: (Array[String] language_codes) -> TranscriptMetadata
+      def to_s: () -> String
+
+      private
+
+      def find_transcript_in: (Array[String] language_codes, Array[Hash[String, TranscriptMetadata]] transcript_dicts) -> TranscriptMetadata
+      def format_language_list: (Array[TranscriptMetadata] transcripts) -> String
+      def format_translation_languages: () -> String
+    end
+
+    class TranslationLanguage
+      @language: String
+      @language_code: String
+
+      attr_reader language: String
+      attr_reader language_code: String
+
+      def initialize: (language: String, language_code: String) -> void
+    end
+
+    class TranscriptSnippet
+      @text: String
+      @start: Float
+      @duration: Float
+
+      attr_reader text: String
+      attr_reader start: Float
+      attr_reader duration: Float
+
+      # start and duration are converted with to_f.
+      def initialize: (text: String, start: Numeric | String, duration: Numeric | String) -> void
+      def to_h: () -> { "text" => String, "start" => Float, "duration" => Float }
+    end
+
+    class FetchedTranscript
+      include Enumerable[TranscriptSnippet]
+
+      @video_id: String
+      @language: String
+      @language_code: String
+      @is_generated: bool
+      @snippets: Array[TranscriptSnippet]
+
+      attr_reader video_id: String
+      attr_reader language: String
+      attr_reader language_code: String
+      attr_reader is_generated: bool
+      attr_reader snippets: Array[TranscriptSnippet]
+
+      def initialize: (video_id: String, language: String, language_code: String, is_generated: bool, ?snippets: Array[TranscriptSnippet]) -> void
+      def add_snippet: (TranscriptSnippet snippet) -> self
+
+      def each: () { (TranscriptSnippet snippet) -> void } -> void
+              | () -> Enumerator[TranscriptSnippet, Array[TranscriptSnippet]]
+
+      def []: (Integer index) -> TranscriptSnippet?
+      def length: () -> Integer
+      alias size length
+      def to_raw_data: () -> Array[{ "text" => String, "start" => Float, "duration" => Float }]
+      def generated?: () -> bool
+    end
+
+    class TranscriptMetadata
+      @http_client: _HttpClient
+      @video_id: String
+      @url: String
+      @language: String
+      @language_code: String
+      @is_generated: bool
+      @translation_languages: Array[TranslationLanguage]
+      @translation_languages_dict: Hash[String, String]
+
+      attr_reader video_id: String
+      attr_reader language: String
+      attr_reader language_code: String
+      attr_reader is_generated: bool
+      attr_reader translation_languages: Array[TranslationLanguage]
+
+      def initialize: (http_client: _HttpClient, video_id: String, url: String, language: String, language_code: String, is_generated: bool, translation_languages: Array[TranslationLanguage]) -> void
+
+      # Raises PoTokenRequired, YouTubeDataUnparsable, IpBlocked or YouTubeRequestFailed.
+      def fetch: (?preserve_formatting: bool) -> FetchedTranscript
+
+      def translatable?: () -> bool
+      alias is_translatable translatable?
+
+      # Raises NotTranslatable or TranslationLanguageNotAvailable.
+      def translate: (String language_code) -> TranscriptMetadata
+
+      def generated?: () -> bool
+      def to_s: () -> String
+    end
+
+    class TranscriptParser
+      FORMATTING_TAGS: Array[String]
+
+      @preserve_formatting: bool
+      @html_regex: Regexp
+
+      def initialize: (?preserve_formatting: bool) -> void
+
+      # Raises Nokogiri::XML::SyntaxError unless raw_data is well-formed XML with a <transcript> root.
+      def parse: (String? raw_data) -> Array[TranscriptSnippet]
+
+      private
+
+      def build_html_regex: () -> Regexp
+      def process_text: (String text) -> String
+    end
+  end
 end

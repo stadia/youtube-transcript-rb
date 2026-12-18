@@ -51,6 +51,21 @@ module YoutubeRb
     class YouTubeDataUnparsable < CouldNotRetrieveTranscript
       CAUSE_MESSAGE = "The data required to fetch the transcript is not parsable. This should " \
                       "not happen, please open an issue (make sure to include the video ID)!"
+
+      # @return [String, nil] which response or field could not be parsed, for bug reports.
+      #   It never contains response bodies or caption URLs.
+      attr_reader :detail
+
+      # @param video_id [String] the YouTube video ID
+      # @param detail [String, nil] which response or field could not be parsed
+      def initialize(video_id, detail = nil)
+        @detail = detail
+        super(video_id)
+      end
+
+      def cause_message
+        @detail ? "#{CAUSE_MESSAGE}\n\nDetails: #{@detail}" : CAUSE_MESSAGE
+      end
     end
 
     # Raised when a request to YouTube fails

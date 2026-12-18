@@ -126,6 +126,7 @@ PLATFORMS
 DEPENDENCIES
   irb
   rake (~> 13.0)
+  rbs
   rspec (~> 3.0)
   rubocop
   rubocop-rake

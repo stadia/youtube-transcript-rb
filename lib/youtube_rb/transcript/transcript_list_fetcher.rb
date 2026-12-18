@@ -81,7 +81,12 @@ module YoutubeRb
 
         raise IpBlocked, video_id if html.include?('class="g-recaptcha"')
 
-        raise YouTubeDataUnparsable, video_id
+        # Issue #8: this happens intermittently; the size and title show which page came back.
+        title = html[%r{<title[^>]*>(.*?)</title>}m, 1]&.strip&.slice(0, 100)
+        raise YouTubeDataUnparsable.new(
+          video_id,
+          "watch page has no INNERTUBE_API_KEY (#{html.bytesize} bytes, title: #{title ? title.inspect : 'none'})"
+        )
       end
 
       # Extract captions JSON from innertube data
@@ -173,7 +178,7 @@ module YoutubeRb
           end
         end
 
-        raise YouTubeDataUnparsable, video_id unless body.is_a?(String)
+        raise YouTubeDataUnparsable.new(video_id, "watch page response has no body") unless body.is_a?(String)
 
         CGI.unescapeHTML(body)
       end
@@ -193,11 +198,14 @@ module YoutubeRb
           end
         end
 
-        raise YouTubeDataUnparsable, video_id unless body.is_a?(String)
+        raise YouTubeDataUnparsable.new(video_id, "player response has no body") unless body.is_a?(String)
 
-        JSON.parse(body)
-      rescue JSON::ParserError
-        raise YouTubeDataUnparsable, video_id
+        begin
+          JSON.parse(body)
+        rescue JSON::ParserError
+          # The parser message quotes the body, so only its size is reported.
+          raise YouTubeDataUnparsable.new(video_id, "player response is not JSON (#{body.bytesize} bytes)")
+        end
       end
     end
   end

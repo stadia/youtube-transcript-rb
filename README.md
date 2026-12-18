@@ -420,7 +420,7 @@ end
 |-----------|-------------|
 | `Error` | Base error class |
 | `CouldNotRetrieveTranscript` | Base class for transcript retrieval errors |
-| `YouTubeDataUnparsable` | YouTube data cannot be parsed |
+| `YouTubeDataUnparsable` | YouTube data cannot be parsed; `#detail` says which response or field (include it in bug reports) |
 | `YouTubeRequestFailed` | HTTP request to YouTube failed |
 | `VideoUnplayable` | Video cannot be played |
 | `VideoUnavailable` | Video is no longer available |
@@ -468,7 +468,8 @@ timeout per attempt. When YouTube keeps blocking, the first two are repeated up 
 `retries_when_blocked` times in total.
 
 Missing captions raise `TranscriptsDisabled`. Malformed player data, including a missing language code
-or invalid HTTPS caption URL, raises `YouTubeDataUnparsable`. With `fetch_all(continue_on_error: true)`,
+or invalid HTTPS caption URL, raises `YouTubeDataUnparsable`; its `detail` names the response or field
+(for example `captionTracks[1] has an invalid languageCode: "e n"`) without response bodies or caption URLs. With `fetch_all(continue_on_error: true)`,
 these errors and invalid video IDs are reported to the block without stopping the remaining videos.
 
 ## Overwriting request defaults
@@ -512,6 +513,15 @@ To install this gem onto your local machine, run `bundle exec rake install`.
 
 ```
 bundle exec rspec
+```
+
+### Type signatures
+
+RBS signatures live in `sig/`. Validate them, and check them against the specs at runtime:
+
+```
+bundle exec rake rbs:validate
+bundle exec rake rbs:test
 ```
 
 ## Contributing

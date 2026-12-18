@@ -21,7 +21,10 @@ Gem::Specification.new do |spec|
 
   # Only ship the library, its type signatures, and the license/readme/changelog.
   # Specs, planning docs, and lint config stay out of the gem.
-  spec.files = Dir["lib/**/*.rb", "sig/**/*.rbs", "LICENSE", "README.md", "CHANGELOG.md"].sort
+  # sig/youtube_rb/transcript/internal.rbs types private constants for rake rbs:* only;
+  # shipping it would present them to type checkers as public API.
+  spec.files = (Dir["lib/**/*.rb", "sig/**/*.rbs", "LICENSE", "README.md", "CHANGELOG.md"] -
+                ["sig/youtube_rb/transcript/internal.rbs"]).sort
   spec.require_paths = ["lib"]
 
   # Runtime dependencies

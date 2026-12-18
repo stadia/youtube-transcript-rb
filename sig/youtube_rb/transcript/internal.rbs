@@ -1,0 +1,50 @@
+# Internal helpers. They are private constants in Ruby and not part of the public API;
+# the signatures exist so the library itself can be type-checked (rake rbs:validate and
+# rake rbs:test). This file is not shipped in the gem; see the gemspec.
+module YoutubeRb
+  module Transcript
+    module HttpRequest
+      # Raises IpBlocked for 429 and YouTubeRequestFailed for other 4xx/5xx or any Faraday::Error.
+      def self.body: (untyped video_id) { () -> _HttpResponse } -> String?
+    end
+
+    class PlayerData
+      @video_id: String
+      @data: Hash[String, untyped]
+
+      # Raises YouTubeDataUnparsable unless data is a Hash.
+      def initialize: (untyped data, String video_id) -> void
+      def playability: () -> Hash[String, untyped]?
+      def captions: () -> Hash[String, untyped]
+      def tracks: () -> Array[Hash[String, untyped]]
+      def translations: () -> Array[Hash[String, untyped]]
+      def self.subreasons: (untyped status) -> Array[String]
+      def self.label: (untyped name) -> String
+
+      private
+
+      def object: (untyped value, String field) -> Hash[String, untyped]
+      def entries: (String key) -> Array[Hash[String, untyped]]
+      def language_code_problem: (untyped code) -> String
+      def https_url?: (untyped url) -> bool
+      def unparsable: (String detail) -> bot
+    end
+
+    # Satisfies _HttpClient.
+    class RetryClient
+      TRANSIENT_STATUSES: Array[Integer]
+
+      @client: _HttpClient
+      @max_retries: Integer
+
+      def initialize: (_HttpClient client, Integer max_retries) -> void
+      def get: (String url) ?{ (untyped request) -> void } -> _HttpResponse
+      def post: (String url) ?{ (untyped request) -> void } -> _HttpResponse
+
+      private
+
+      def with_retries: () { () -> _HttpResponse } -> _HttpResponse
+      def proxy_refused?: (StandardError error) -> bool
+    end
+  end
+end
