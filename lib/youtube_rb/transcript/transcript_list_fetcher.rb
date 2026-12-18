@@ -55,12 +55,11 @@ module YoutubeRb
         api_key = extract_innertube_api_key(html, video_id)
         innertube_data = fetch_innertube_data(video_id, api_key)
         extract_captions_json(innertube_data, video_id)
+      rescue Faraday::Error => e
+        # A transport failure during a retry ends the retries; it is not a block.
+        raise YouTubeRequestFailed.new(video_id, e)
       rescue RequestBlocked => e
-        retries = if @proxy_config.nil?
-                    0
-                  else
-                    (@proxy_config.respond_to?(:retries_when_blocked) ? @proxy_config.retries_when_blocked : 0)
-                  end
+        retries = @proxy_config.respond_to?(:retries_when_blocked) ? @proxy_config.retries_when_blocked : 0
         return fetch_captions_json(video_id, try_number: try_number + 1) if try_number + 1 < retries
 
         raise e
@@ -199,6 +198,8 @@ module YoutubeRb
 
         raise_http_errors(response, video_id)
         JSON.parse(response.body)
+      rescue JSON::ParserError
+        raise YouTubeDataUnparsable, video_id
       end
 
       # Raise appropriate errors for HTTP responses

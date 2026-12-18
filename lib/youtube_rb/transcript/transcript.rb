@@ -168,7 +168,7 @@ module YoutubeRb
       def fetch(preserve_formatting: false)
         raise PoTokenRequired, @video_id if @url.include?("&exp=xpe")
 
-        response = @http_client.get(@url)
+        response = fetch_response
         raise_http_errors(response)
 
         parser = TranscriptParser.new(preserve_formatting: preserve_formatting)
@@ -226,6 +226,12 @@ module YoutubeRb
       end
 
       private
+
+      def fetch_response
+        @http_client.get(@url)
+      rescue Faraday::Error => e
+        raise YouTubeRequestFailed.new(@video_id, e)
+      end
 
       def raise_http_errors(response)
         case response.status
