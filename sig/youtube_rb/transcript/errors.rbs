@@ -22,6 +22,14 @@ module YoutubeRb
 
     class YouTubeDataUnparsable < CouldNotRetrieveTranscript
       CAUSE_MESSAGE: String
+
+      @detail: String?
+
+      # Which response or field could not be parsed. Never contains response bodies or caption URLs.
+      attr_reader detail: String?
+
+      def initialize: (untyped video_id, ?String? detail) -> void
+      def cause_message: () -> String
     end
 
     class YouTubeRequestFailed < CouldNotRetrieveTranscript

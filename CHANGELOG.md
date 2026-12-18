@@ -11,6 +11,11 @@ contain breaking changes.
 - RBS signatures for the public API in `sig/` (previously only `VERSION`),
   checked with `rake rbs:validate` and against the specs with
   `rake rbs:test`. (#27)
+- `YouTubeDataUnparsable#detail` says which response or field could not be
+  parsed (for example `watch page has no INNERTUBE_API_KEY (N bytes, title:
+  ...)` or `captionTracks[1] has an invalid languageCode`), and the error
+  message includes it. It never contains response bodies or caption URLs.
+  (#8)
 
 ## [0.4.0] - 2026-12-18
 
