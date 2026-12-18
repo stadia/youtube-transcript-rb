@@ -336,6 +336,46 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
       end
     end
 
+    it "reports a timeout and continues with the remaining videos" do
+      stub_request(:get, "https://www.youtube.com/watch?v=video1").to_raise(Faraday::TimeoutError)
+      yielded = {}
+      results = api.fetch_all(video_ids, continue_on_error: true) { |id, result| yielded[id] = result }
+
+      expect(results.keys).to eq(%w[video2 video3])
+      expect(yielded.fetch("video1")).to be_a(YoutubeRb::Transcript::YouTubeRequestFailed)
+      expect(yielded.fetch("video1").cause).to be_a(Faraday::TimeoutError)
+    end
+
+    it "stops on an Innertube connection failure by default" do
+      stub_request(:post, innertube_url).to_raise(Faraday::ConnectionFailed.new("offline"))
+      expect { api.fetch_all(video_ids) }.to raise_error(YoutubeRb::Transcript::YouTubeRequestFailed) do |error|
+        expect(error.video_id).to eq("video1")
+        expect(error.cause).to be_a(Faraday::ConnectionFailed)
+      end
+    end
+
+    it "reports invalid Innertube JSON with the original cause" do
+      stub_request(:post, innertube_url).to_return(body: "{")
+      expect { api.fetch_all(video_ids) }.to raise_error(YoutubeRb::Transcript::YouTubeDataUnparsable) do |error|
+        expect(error.video_id).to eq("video1")
+        expect(error.cause).to be_a(JSON::ParserError)
+      end
+    end
+
+    it "wraps a timeout during the transcript download" do
+      stub_request(:get, %r{/api/timedtext}).to_raise(Faraday::TimeoutError)
+      expect { api.fetch_all(video_ids) }.to raise_error(YoutubeRb::Transcript::YouTubeRequestFailed) do |error|
+        expect(error.video_id).to eq("video1")
+        expect(error.cause).to be_a(Faraday::TimeoutError)
+      end
+    end
+
+    it "propagates errors raised by the caller" do
+      expect do
+        api.fetch_all(video_ids, continue_on_error: true) { raise "caller failure" }
+      end.to raise_error(RuntimeError, "caller failure")
+    end
+
     context "with empty video list" do
       it "returns empty hash" do
         results = api.fetch_all([])
