@@ -164,6 +164,7 @@ module YoutubeRb
       # @param preserve_formatting [Boolean] whether to preserve HTML formatting
       # @return [FetchedTranscript] the fetched transcript
       # @raise [PoTokenRequired] if a PO token is required
+      # @raise [YouTubeDataUnparsable] if the response is not a well-formed transcript document
       def fetch(preserve_formatting: false)
         raise PoTokenRequired, @video_id if @url.include?("&exp=xpe")
 
@@ -180,6 +181,8 @@ module YoutubeRb
           is_generated: @is_generated,
           snippets: snippets
         )
+      rescue Nokogiri::XML::SyntaxError
+        raise YouTubeDataUnparsable, @video_id
       end
 
       # Check if this transcript can be translated

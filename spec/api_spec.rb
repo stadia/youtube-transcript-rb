@@ -171,6 +171,28 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
     end
   end
 
+  describe "transcript XML validation" do
+    before do
+      stub_request(:get, watch_url).to_return(body: sample_html)
+      stub_request(:post, innertube_url).to_return(body: sample_innertube_response.to_json)
+    end
+
+    ["", "<html>oops</html>", '<transcript><text start="1">half'].each do |body|
+      it "rejects #{body.inspect} with the video ID" do
+        stub_request(:get, transcript_url).to_return(body: body)
+
+        expect { api.fetch(video_id) }.to raise_error(YoutubeRb::Transcript::YouTubeDataUnparsable) do |error|
+          expect(error.video_id).to eq(video_id)
+        end
+      end
+    end
+
+    it "accepts a valid empty transcript" do
+      stub_request(:get, transcript_url).to_return(body: "<transcript/>")
+      expect(api.fetch(video_id).snippets).to be_empty
+    end
+  end
+
   describe "#list" do
     before do
       stub_request(:get, watch_url)

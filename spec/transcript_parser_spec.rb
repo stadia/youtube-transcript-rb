@@ -282,6 +282,34 @@ RSpec.describe YoutubeRb::Transcript::TranscriptParser do
       end
     end
 
+    context "with malformed or unexpected documents" do
+      let(:strict_parser) { described_class.new }
+
+      [
+        ["an empty string", ""],
+        ["an HTML error page", "<html>oops</html>"],
+        ["a different root element", "<timedtext><text start=\"1\">a</text></timedtext>"],
+        ["truncated XML", '<transcript><text start="1">half']
+      ].each do |description, body|
+        it "raises a syntax error for #{description}" do
+          expect { strict_parser.parse(body) }.to raise_error(Nokogiri::XML::SyntaxError)
+        end
+      end
+
+      it "raises a syntax error for nil input" do
+        expect { strict_parser.parse(nil) }.to raise_error(Nokogiri::XML::SyntaxError)
+      end
+
+      it "accepts a self-closing empty transcript" do
+        expect(strict_parser.parse("<transcript/>")).to eq([])
+      end
+
+      it "accepts a BOM followed by an XML declaration" do
+        xml = "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\" ?><transcript><text start=\"1\" dur=\"2\">a</text></transcript>"
+        expect(strict_parser.parse(xml).map(&:text)).to eq(["a"])
+      end
+    end
+
     context "with whitespace-only text" do
       let(:xml) do
         <<~XML
