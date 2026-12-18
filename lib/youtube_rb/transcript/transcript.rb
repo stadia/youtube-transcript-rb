@@ -226,7 +226,7 @@ module YoutubeRb
 
       def fetch_response
         @http_client.get(@url)
-      rescue Faraday::TimeoutError, Faraday::ConnectionFailed => e
+      rescue Faraday::Error => e
         raise YouTubeRequestFailed.new(@video_id, e)
       end
 

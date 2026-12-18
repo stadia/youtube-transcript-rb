@@ -370,6 +370,37 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
       end
     end
 
+    it "wraps any Faraday error raised while loading the watch page" do
+      stub_request(:get, "https://www.youtube.com/watch?v=video1").to_raise(Faraday::SSLError.new("bad cert"))
+      yielded = {}
+      api.fetch_all(video_ids, continue_on_error: true) { |id, result| yielded[id] = result }
+
+      expect(yielded.fetch("video1")).to be_a(YoutubeRb::Transcript::YouTubeRequestFailed)
+      expect(yielded.fetch("video1").cause).to be_a(Faraday::SSLError)
+      expect(yielded.keys).to eq(video_ids)
+    end
+
+    it "wraps any Faraday error raised while downloading the transcript" do
+      stub_request(:get, %r{/api/timedtext}).to_raise(Faraday::SSLError.new("bad cert"))
+      expect { api.fetch_all(video_ids) }.to raise_error(YoutubeRb::Transcript::YouTubeRequestFailed) do |error|
+        expect(error.video_id).to eq("video1")
+        expect(error.cause).to be_a(Faraday::SSLError)
+      end
+    end
+
+    it "stops retrying blocked requests when a retry hits a transport error" do
+      blocked = { "playabilityStatus" => { "status" => "LOGIN_REQUIRED", "reason" => "Sign in to confirm you're not a bot" } }
+      stub_request(:post, innertube_url).to_return(body: blocked.to_json)
+      watch = stub_request(:get, "https://www.youtube.com/watch?v=video1")
+              .to_return(body: sample_html).then.to_raise(Faraday::TimeoutError)
+      retrying_api = described_class.new(proxy_config: double("proxy_config", retries_when_blocked: 3))
+
+      expect { retrying_api.fetch("video1") }.to raise_error(YoutubeRb::Transcript::YouTubeRequestFailed) do |error|
+        expect(error.cause).to be_a(Faraday::TimeoutError)
+      end
+      expect(watch).to have_been_requested.times(2)
+    end
+
     it "propagates errors raised by the caller" do
       expect do
         api.fetch_all(video_ids, continue_on_error: true) { raise "caller failure" }

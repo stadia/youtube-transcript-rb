@@ -55,7 +55,8 @@ module YoutubeRb
         api_key = extract_innertube_api_key(html, video_id)
         innertube_data = fetch_innertube_data(video_id, api_key)
         extract_captions_json(innertube_data, video_id)
-      rescue Faraday::TimeoutError, Faraday::ConnectionFailed => e
+      rescue Faraday::Error => e
+        # A transport failure during a retry ends the retries; it is not a block.
         raise YouTubeRequestFailed.new(video_id, e)
       rescue RequestBlocked => e
         retries = @proxy_config.respond_to?(:retries_when_blocked) ? @proxy_config.retries_when_blocked : 0
