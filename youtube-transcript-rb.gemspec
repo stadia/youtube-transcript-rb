@@ -16,11 +16,12 @@ Gem::Specification.new do |spec|
 
   spec.metadata["bug_tracker_uri"] = "https://github.com/stadia/youtube-transcript-rb/issues"
   spec.metadata["documentation_uri"] = "https://github.com/stadia/youtube-transcript-rb#readme"
+  spec.metadata["changelog_uri"] = "https://github.com/stadia/youtube-transcript-rb/blob/main/CHANGELOG.md"
   spec.metadata['rubygems_mfa_required'] = 'true'
 
-  # Only ship the library, its type signatures, and the license/readme.
-  # Specs, agent notes (.serena), planning docs, and lint config stay out of the gem.
-  spec.files = Dir["lib/**/*.rb", "sig/**/*.rbs", "LICENSE", "README.md"].sort
+  # Only ship the library, its type signatures, and the license/readme/changelog.
+  # Specs, planning docs, and lint config stay out of the gem.
+  spec.files = Dir["lib/**/*.rb", "sig/**/*.rbs", "LICENSE", "README.md", "CHANGELOG.md"].sort
   spec.require_paths = ["lib"]
 
   # Runtime dependencies
