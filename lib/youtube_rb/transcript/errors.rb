@@ -53,7 +53,8 @@ module YoutubeRb
                       "not happen, please open an issue (make sure to include the video ID)!"
 
       # @return [String, nil] which response or field could not be parsed, for bug reports.
-      #   It never contains response bodies or caption URLs.
+      #   It never contains full response bodies or caption URLs, only short excerpts
+      #   (page title, the start of a language code, the XML parser's message).
       attr_reader :detail
 
       # @param video_id [String] the YouTube video ID

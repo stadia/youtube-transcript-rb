@@ -14,9 +14,12 @@ contain breaking changes.
 - `YouTubeDataUnparsable#detail` says which response or field could not be
   parsed (for example `watch page has no INNERTUBE_API_KEY (N bytes, title:
   ...)` or `captionTracks[1] has an invalid languageCode`), and the error
-  message includes it as a `Details:` line. It never contains response bodies
-  or caption URLs. Errors raised without a detail keep their previous message.
-  (#31, reported in #8)
+  message includes it as a `Details:` line. It never contains full response
+  bodies or caption URLs, only short excerpts such as the page title, the first
+  40 characters of a language code, or the XML parser's message. Every
+  `YouTubeDataUnparsable` raised by the gem now has a detail, so code that
+  matches the full message text will see the extra line; errors you construct
+  without a detail keep the previous message. (#31, reported in #8)
 
 ### Changed
 
