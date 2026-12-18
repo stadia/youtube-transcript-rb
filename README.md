@@ -56,15 +56,14 @@ api.fetch(video_id)
 > **Note:** By default, this will try to access the English transcript of the video. If your video has a different
 > language, or you are interested in fetching a transcript in a different language, please read the section below.
 
-> **Note:** Pass the 11-character video ID, not the URL. For `https://www.youtube.com/watch?v=dQw4w9WgXcQ`,
-> use `dQw4w9WgXcQ`. Only ASCII letters, digits, `_` and `-` are valid. Invalid IDs raise `InvalidVideoId`
-> before any network request.
+> **Note:** Pass in the video ID, NOT the video URL. For a video with the URL `https://www.youtube.com/watch?v=12345`
+> the ID is `12345`.
 
 This will return a `FetchedTranscript` object looking somewhat like this:
 
 ```ruby
 #<YoutubeRb::Transcript::FetchedTranscript
-  @video_id="dQw4w9WgXcQ",
+  @video_id="12345",
   @language="English",
   @language_code="en",
   @is_generated=false,
@@ -226,7 +225,7 @@ require 'youtube_rb/transcript'
 api = YoutubeRb::Transcript::YouTubeTranscriptApi.new
 
 # retrieve the available transcripts
-transcript_list = api.list(video_id)
+transcript_list = api.list('video_id')
 
 # iterate over all available transcripts
 transcript_list.each do |transcript|
@@ -266,13 +265,13 @@ You can fetch transcripts for multiple videos at once:
 api = YoutubeRb::Transcript::YouTubeTranscriptApi.new
 
 # Fetch multiple videos
-transcripts = api.fetch_all(['dQw4w9WgXcQ', '8jPQjjsBbIc'])
+transcripts = api.fetch_all(['video1', 'video2', 'video3'])
 transcripts.each do |video_id, transcript|
   puts "#{video_id}: #{transcript.length} snippets"
 end
 
 # With error handling - continue even if some videos fail
-api.fetch_all(['dQw4w9WgXcQ', '8jPQjjsBbIc'], continue_on_error: true) do |video_id, result|
+api.fetch_all(['video1', 'video2'], continue_on_error: true) do |video_id, result|
   if result.is_a?(StandardError)
     puts "Error for #{video_id}: #{result.message}"
   else
@@ -432,33 +431,14 @@ end
 | `NoTranscriptAvailable` | No transcripts available for the video |
 | `PoTokenRequired` | PO token required to fetch transcript |
 
-## Proxies and retries
+## Working around IP bans (`RequestBlocked` or `IpBlocked` exception)
 
-```ruby
-require 'youtube_rb/transcript'
+Unfortunately, YouTube has started blocking most IPs that are known to belong to cloud providers (like AWS, Google Cloud
+Platform, Azure, etc.), which means you will most likely run into `RequestBlocked` or `IpBlocked` exceptions when
+deploying your code to any cloud solutions. Same can happen to the IP of your self-hosted solution, if you are doing
+too many requests. You can work around these IP bans using proxies.
 
-proxy = YoutubeRb::Transcript::GenericProxyConfig.new(
-  https_url: ENV.fetch('YOUTUBE_PROXY_URL') # e.g. http://proxy.example.org:3128
-)
-api = YoutubeRb::Transcript::YouTubeTranscriptApi.new(proxy_config: proxy, max_retries: 2)
-api.fetch('dQw4w9WgXcQ')
-```
-
-All YouTube requests use HTTPS. The default Faraday connection uses `https_url`, falling back to
-`http_url`. Supply an HTTP or HTTPS proxy URL, with percent-encoded credentials if needed. A custom
-`http_client:` keeps its own proxy settings.
-
-`max_retries` defaults to 0 and allows up to 5 extra attempts per request for timeouts, connection
-failures and HTTP 500, 502, 503 or 504. This includes the read-only player POST. Delays start at
-0.25 seconds and double after each retry. Avoid stacking this with retries in a custom client.
-
-HTTP 429 and bot challenges do not use this budget. The separate `retries_when_blocked:` option on
-`GenericProxyConfig` retains the existing **total** attempt count for transcript listing (0 or 1
-means one attempt, maximum 10). Respect rate limits and stop requesting when blocked.
-
-Missing captions raise `TranscriptsDisabled`. Malformed player data, including a missing language code
-or invalid HTTPS caption URL, raises `YouTubeDataUnparsable`. With `fetch_all(continue_on_error: true)`,
-these errors and invalid video IDs are reported to the block without stopping the remaining videos.
+> **Note:** Proxy support is planned for a future release.
 
 ## Overwriting request defaults
 

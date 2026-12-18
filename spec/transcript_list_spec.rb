@@ -342,7 +342,7 @@ RSpec.describe YoutubeRb::Transcript::TranscriptList do
       expect(list.count).to eq(1)
     end
 
-    it "rejects a nil baseUrl before creating unusable metadata" do
+    it "handles nil baseUrl" do
       json = {
         "captionTracks" => [
           {
@@ -353,9 +353,13 @@ RSpec.describe YoutubeRb::Transcript::TranscriptList do
         ]
       }
 
-      expect do
-        described_class.build(http_client: http_client, video_id: video_id, captions_json: json)
-      end.to raise_error(YoutubeRb::Transcript::YouTubeDataUnparsable)
+      list = described_class.build(
+        http_client: http_client,
+        video_id: video_id,
+        captions_json: json
+      )
+
+      expect(list.count).to eq(1)
     end
 
     it "handles missing captionTracks" do

@@ -2,8 +2,6 @@
 
 require "faraday"
 require "faraday/follow_redirects"
-require_relative "generic_proxy_config"
-require_relative "retry_client"
 
 module YoutubeRb
   module Transcript
@@ -29,14 +27,10 @@ module YoutubeRb
       DEFAULT_TIMEOUT = 30
 
       # @param http_client [Faraday::Connection, nil] Custom HTTP client (optional)
-      # @param proxy_config [GenericProxyConfig, nil] Proxy for the default client only
-      # @param max_retries [Integer] extra attempts per transient request failure (0..5)
-      def initialize(http_client: nil, proxy_config: nil, max_retries: 0)
-        raise ArgumentError, "max_retries must be an integer from 0 to 5" unless max_retries.is_a?(Integer) && max_retries.between?(0, 5)
-
-        @proxy_config = proxy_config
+      # @param proxy_config [Object, nil] Proxy configuration (optional)
+      def initialize(http_client: nil, proxy_config: nil)
         @http_client = http_client || build_default_http_client
-        @http_client = RetryClient.new(@http_client, max_retries) if max_retries.positive?
+        @proxy_config = proxy_config
         @fetcher = TranscriptListFetcher.new(
           http_client: @http_client,
           proxy_config: @proxy_config
@@ -102,12 +96,12 @@ module YoutubeRb
       #
       # @example Fetch multiple videos
       #   api = YouTubeTranscriptApi.new
-      #   transcripts = api.fetch_all(["dQw4w9WgXcQ", "8jPQjjsBbIc"])
+      #   transcripts = api.fetch_all(["video1", "video2", "video3"])
       #   transcripts.each { |id, t| puts "#{id}: #{t.length} snippets" }
       #
       # @example With error handling
       #   api = YouTubeTranscriptApi.new
-      #   api.fetch_all(["dQw4w9WgXcQ", "8jPQjjsBbIc"], continue_on_error: true) do |video_id, result|
+      #   api.fetch_all(["video1", "video2"], continue_on_error: true) do |video_id, result|
       #     if result.is_a?(StandardError)
       #       puts "Error for #{video_id}: #{result.message}"
       #     else
@@ -137,10 +131,7 @@ module YoutubeRb
       #
       # @return [Faraday::Connection] The configured HTTP client
       def build_default_http_client
-        options = @proxy_config.respond_to?(:to_faraday_options) ? @proxy_config.to_faraday_options : {}
-        Faraday.new(**options) do |conn|
-          # Faraday's default ProxyOptions inspection includes the URI and password.
-          conn.proxy&.define_singleton_method(:inspect) { "#<Faraday::ProxyOptions [REDACTED]>" } if options[:proxy]
+        Faraday.new do |conn|
           conn.options.timeout = DEFAULT_TIMEOUT
           conn.options.open_timeout = DEFAULT_TIMEOUT
           conn.request :url_encoded

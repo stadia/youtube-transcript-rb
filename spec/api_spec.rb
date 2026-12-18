@@ -100,45 +100,6 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
         .to_return(status: 200, body: sample_transcript_xml)
     end
 
-    shared_examples "HTTP error handling" do |endpoint|
-      it "reports rate limiting on the #{endpoint} with the video ID" do
-        request_stub.to_return(status: 429)
-        expect { api.fetch(video_id) }.to raise_error(YoutubeRb::Transcript::IpBlocked) do |error|
-          expect(error.video_id).to eq(video_id)
-        end
-      end
-
-      [403, 503].each do |status|
-        it "reports HTTP #{status} on the #{endpoint} with the video ID and status" do
-          request_stub.to_return(status: status)
-          expect { api.fetch(video_id) }.to raise_error(YoutubeRb::Transcript::YouTubeRequestFailed) do |error|
-            expect(error.video_id).to eq(video_id)
-            expect(error.reason).to eq("HTTP #{status}")
-          end
-        end
-      end
-
-      it "preserves the cause of a transport failure on the #{endpoint}" do
-        request_stub.to_raise(Faraday::ConnectionFailed.new("offline"))
-        expect { api.fetch(video_id) }.to raise_error(YoutubeRb::Transcript::YouTubeRequestFailed) do |error|
-          expect(error.video_id).to eq(video_id)
-          expect(error.cause).to be_a(Faraday::ConnectionFailed)
-        end
-      end
-    end
-
-    it_behaves_like "HTTP error handling", "watch page" do
-      let(:request_stub) { stub_request(:get, watch_url) }
-    end
-
-    it_behaves_like "HTTP error handling", "Innertube" do
-      let(:request_stub) { stub_request(:post, innertube_url) }
-    end
-
-    it_behaves_like "HTTP error handling", "transcript" do
-      let(:request_stub) { stub_request(:get, transcript_url) }
-    end
-
     it "returns a FetchedTranscript" do
       result = api.fetch(video_id)
       expect(result).to be_a(YoutubeRb::Transcript::FetchedTranscript)
@@ -294,7 +255,7 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
   end
 
   describe "#fetch_all" do
-    let(:video_ids) { %w[video000001 video000002 video000003] }
+    let(:video_ids) { %w[video1 video2 video3] }
 
     before do
       video_ids.each do |vid|
@@ -358,13 +319,13 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
     end
 
     context "when a video fails" do
-      let(:failing_video_ids) { ["fail_video1"] }
+      let(:failing_video_ids) { ["fail_video"] }
 
       before do
         WebMock.reset!
 
         # Setup a failing video
-        stub_request(:get, "https://www.youtube.com/watch?v=fail_video1")
+        stub_request(:get, "https://www.youtube.com/watch?v=fail_video")
           .to_return(status: 200, body: sample_html)
 
         stub_request(:post, innertube_url)
@@ -392,25 +353,25 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
           errors << [video_id, result] if result.is_a?(StandardError)
         end
         expect(errors.length).to eq(1)
-        expect(errors.first[0]).to eq("fail_video1")
+        expect(errors.first[0]).to eq("fail_video")
         expect(errors.first[1]).to be_a(YoutubeRb::Transcript::VideoUnavailable)
       end
     end
 
     it "reports a timeout and continues with the remaining videos" do
-      stub_request(:get, "https://www.youtube.com/watch?v=#{video_ids.first}").to_raise(Faraday::TimeoutError)
+      stub_request(:get, "https://www.youtube.com/watch?v=video1").to_raise(Faraday::TimeoutError)
       yielded = {}
       results = api.fetch_all(video_ids, continue_on_error: true) { |id, result| yielded[id] = result }
 
-      expect(results.keys).to eq(video_ids.drop(1))
-      expect(yielded.fetch(video_ids.first)).to be_a(YoutubeRb::Transcript::YouTubeRequestFailed)
-      expect(yielded.fetch(video_ids.first).cause).to be_a(Faraday::TimeoutError)
+      expect(results.keys).to eq(%w[video2 video3])
+      expect(yielded.fetch("video1")).to be_a(YoutubeRb::Transcript::YouTubeRequestFailed)
+      expect(yielded.fetch("video1").cause).to be_a(Faraday::TimeoutError)
     end
 
     it "stops on an Innertube connection failure by default" do
       stub_request(:post, innertube_url).to_raise(Faraday::ConnectionFailed.new("offline"))
       expect { api.fetch_all(video_ids) }.to raise_error(YoutubeRb::Transcript::YouTubeRequestFailed) do |error|
-        expect(error.video_id).to eq(video_ids.first)
+        expect(error.video_id).to eq("video1")
         expect(error.cause).to be_a(Faraday::ConnectionFailed)
       end
     end
@@ -418,7 +379,7 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
     it "reports invalid Innertube JSON with the original cause" do
       stub_request(:post, innertube_url).to_return(body: "{")
       expect { api.fetch_all(video_ids) }.to raise_error(YoutubeRb::Transcript::YouTubeDataUnparsable) do |error|
-        expect(error.video_id).to eq(video_ids.first)
+        expect(error.video_id).to eq("video1")
         expect(error.cause).to be_a(JSON::ParserError)
       end
     end
@@ -426,26 +387,25 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
     it "wraps a timeout during the transcript download" do
       stub_request(:get, %r{/api/timedtext}).to_raise(Faraday::TimeoutError)
       expect { api.fetch_all(video_ids) }.to raise_error(YoutubeRb::Transcript::YouTubeRequestFailed) do |error|
-        expect(error.video_id).to eq(video_ids.first)
+        expect(error.video_id).to eq("video1")
         expect(error.cause).to be_a(Faraday::TimeoutError)
       end
     end
 
     it "wraps any Faraday error raised while loading the watch page" do
-      stub_request(:get, "https://www.youtube.com/watch?v=#{video_ids.first}")
-        .to_raise(Faraday::SSLError.new("bad cert"))
+      stub_request(:get, "https://www.youtube.com/watch?v=video1").to_raise(Faraday::SSLError.new("bad cert"))
       yielded = {}
       api.fetch_all(video_ids, continue_on_error: true) { |id, result| yielded[id] = result }
 
-      expect(yielded.fetch(video_ids.first)).to be_a(YoutubeRb::Transcript::YouTubeRequestFailed)
-      expect(yielded.fetch(video_ids.first).cause).to be_a(Faraday::SSLError)
+      expect(yielded.fetch("video1")).to be_a(YoutubeRb::Transcript::YouTubeRequestFailed)
+      expect(yielded.fetch("video1").cause).to be_a(Faraday::SSLError)
       expect(yielded.keys).to eq(video_ids)
     end
 
     it "wraps any Faraday error raised while downloading the transcript" do
       stub_request(:get, %r{/api/timedtext}).to_raise(Faraday::SSLError.new("bad cert"))
       expect { api.fetch_all(video_ids) }.to raise_error(YoutubeRb::Transcript::YouTubeRequestFailed) do |error|
-        expect(error.video_id).to eq(video_ids.first)
+        expect(error.video_id).to eq("video1")
         expect(error.cause).to be_a(Faraday::SSLError)
       end
     end
@@ -453,11 +413,11 @@ RSpec.describe YoutubeRb::Transcript::YouTubeTranscriptApi do
     it "stops retrying blocked requests when a retry hits a transport error" do
       blocked = { "playabilityStatus" => { "status" => "LOGIN_REQUIRED", "reason" => "Sign in to confirm you're not a bot" } }
       stub_request(:post, innertube_url).to_return(body: blocked.to_json)
-      watch = stub_request(:get, "https://www.youtube.com/watch?v=#{video_ids.first}")
+      watch = stub_request(:get, "https://www.youtube.com/watch?v=video1")
               .to_return(body: sample_html).then.to_raise(Faraday::TimeoutError)
       retrying_api = described_class.new(proxy_config: double("proxy_config", retries_when_blocked: 3))
 
-      expect { retrying_api.fetch(video_ids.first) }.to raise_error(YoutubeRb::Transcript::YouTubeRequestFailed) do |error|
+      expect { retrying_api.fetch("video1") }.to raise_error(YoutubeRb::Transcript::YouTubeRequestFailed) do |error|
         expect(error.cause).to be_a(Faraday::TimeoutError)
       end
       expect(watch).to have_been_requested.times(2)

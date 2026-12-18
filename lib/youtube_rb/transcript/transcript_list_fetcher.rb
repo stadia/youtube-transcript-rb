@@ -36,8 +36,6 @@ module YoutubeRb
       # @return [TranscriptList] the list of available transcripts
       # @raise [CouldNotRetrieveTranscript] if transcripts cannot be retrieved
       def fetch(video_id)
-        raise InvalidVideoId, video_id unless video_id.is_a?(String) && video_id.ascii_only? && /\A[\w-]{11}\z/.match?(video_id)
-
         TranscriptList.build(
           http_client: @http_client,
           video_id: video_id,
@@ -50,20 +48,21 @@ module YoutubeRb
       # Fetch captions JSON with retry support
       #
       # @param video_id [String] the YouTube video ID
+      # @param try_number [Integer] current retry attempt
       # @return [Hash] the captions JSON
-      def fetch_captions_json(video_id)
-        attempts = 0
-        begin
-          attempts += 1
-          html = fetch_video_html(video_id)
-          api_key = extract_innertube_api_key(html, video_id)
-          extract_captions_json(fetch_innertube_data(video_id, api_key), video_id)
-        rescue RequestBlocked
-          # Legacy retries_when_blocked counts the first attempt, unlike max_retries.
-          retry if @proxy_config.respond_to?(:retries_when_blocked) && attempts < @proxy_config.retries_when_blocked
+      def fetch_captions_json(video_id, try_number: 0)
+        html = fetch_video_html(video_id)
+        api_key = extract_innertube_api_key(html, video_id)
+        innertube_data = fetch_innertube_data(video_id, api_key)
+        extract_captions_json(innertube_data, video_id)
+      rescue Faraday::Error => e
+        # A transport failure during a retry ends the retries; it is not a block.
+        raise YouTubeRequestFailed.new(video_id, e)
+      rescue RequestBlocked => e
+        retries = @proxy_config.respond_to?(:retries_when_blocked) ? @proxy_config.retries_when_blocked : 0
+        return fetch_captions_json(video_id, try_number: try_number + 1) if try_number + 1 < retries
 
-          raise
-        end
+        raise e
       end
 
       # Extract the INNERTUBE_API_KEY from the video page HTML
@@ -89,9 +88,12 @@ module YoutubeRb
       # @return [Hash] the captions JSON
       # @raise [TranscriptsDisabled] if no captions are available
       def extract_captions_json(innertube_data, video_id)
-        data = PlayerData.new(innertube_data, video_id)
-        assert_playability(data.playability, video_id)
-        data.captions
+        assert_playability(innertube_data["playabilityStatus"], video_id)
+
+        captions_json = innertube_data.dig("captions", "playerCaptionsTracklistRenderer")
+        raise TranscriptsDisabled, video_id if captions_json.nil? || !captions_json.key?("captionTracks")
+
+        captions_json
       end
 
       # Assert that the video is playable
@@ -115,10 +117,15 @@ module YoutubeRb
           end
         end
 
-        raise VideoUnavailable, video_id if status == PlayabilityStatus::ERROR && reason == PlayabilityFailedReason::VIDEO_UNAVAILABLE
+        if status == PlayabilityStatus::ERROR && reason == PlayabilityFailedReason::VIDEO_UNAVAILABLE
+          raise InvalidVideoId, video_id if video_id.start_with?("http://") || video_id.start_with?("https://")
+
+          raise VideoUnavailable, video_id
+        end
 
         # Extract subreasons for more detailed error messages
-        subreason_texts = PlayerData.subreasons(playability_status_data)
+        subreasons = playability_status_data.dig("errorScreen", "playerErrorMessageRenderer", "subreason", "runs") || []
+        subreason_texts = subreasons.map { |run| run["text"] || "" }
 
         raise VideoUnplayable.new(video_id, reason, subreason_texts)
       end
@@ -165,15 +172,12 @@ module YoutubeRb
         # Add consent cookie if we have one
         headers["Cookie"] = "CONSENT=#{@consent_value}" if @consent_value
 
-        body = HttpRequest.body(video_id) do
-          @http_client.get(url) do |req|
-            headers.each { |k, v| req.headers[k] = v }
-          end
+        response = @http_client.get(url) do |req|
+          headers.each { |k, v| req.headers[k] = v }
         end
 
-        raise YouTubeDataUnparsable, video_id unless body.is_a?(String)
-
-        CGI.unescapeHTML(body)
+        raise_http_errors(response, video_id)
+        CGI.unescapeHTML(response.body)
       end
 
       # Fetch data from the Innertube API
@@ -184,18 +188,33 @@ module YoutubeRb
       def fetch_innertube_data(video_id, api_key)
         url = format(INNERTUBE_API_URL, api_key: api_key)
 
-        body = HttpRequest.body(video_id) do
-          @http_client.post(url) do |req|
-            req.headers["Content-Type"] = "application/json"
-            req.body = JSON.generate({ "context" => INNERTUBE_CONTEXT, "videoId" => video_id })
-          end
+        response = @http_client.post(url) do |req|
+          req.headers["Content-Type"] = "application/json"
+          req.body = JSON.generate({
+                                     "context" => INNERTUBE_CONTEXT,
+                                     "videoId" => video_id
+                                   })
         end
 
-        raise YouTubeDataUnparsable, video_id unless body.is_a?(String)
-
-        JSON.parse(body)
+        raise_http_errors(response, video_id)
+        JSON.parse(response.body)
       rescue JSON::ParserError
         raise YouTubeDataUnparsable, video_id
+      end
+
+      # Raise appropriate errors for HTTP responses
+      #
+      # @param response [Faraday::Response] the HTTP response
+      # @param video_id [String] the video ID
+      # @raise [IpBlocked] for 429 responses
+      # @raise [YouTubeRequestFailed] for other error responses
+      def raise_http_errors(response, video_id)
+        case response.status
+        when 429
+          raise IpBlocked, video_id
+        when 400..599
+          raise YouTubeRequestFailed.new(video_id, StandardError.new("HTTP #{response.status}"))
+        end
       end
     end
   end
