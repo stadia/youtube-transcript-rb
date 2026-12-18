@@ -18,17 +18,15 @@ module YoutubeRb
       # @param captions_json [Hash] the captions JSON parsed from YouTube
       # @return [TranscriptList] the created TranscriptList
       def self.build(http_client:, video_id:, captions_json:)
-        translation_languages = (captions_json["translationLanguages"] || []).map do |tl|
-          TranslationLanguage.new(
-            language: tl.dig("languageName", "runs", 0, "text") || "",
-            language_code: tl["languageCode"]
-          )
+        data = PlayerData.new(captions_json, video_id)
+        translation_languages = data.translations.map do |tl|
+          TranslationLanguage.new(language: PlayerData.label(tl["languageName"]), language_code: tl["languageCode"])
         end
 
         manually_created_transcripts = {}
         generated_transcripts = {}
 
-        (captions_json["captionTracks"] || []).each do |caption|
+        data.tracks.each do |caption|
           is_generated = caption.fetch("kind", "") == "asr"
           target_dict = is_generated ? generated_transcripts : manually_created_transcripts
 
@@ -38,8 +36,8 @@ module YoutubeRb
           target_dict[language_code] = TranscriptMetadata.new(
             http_client: http_client,
             video_id: video_id,
-            url: caption["baseUrl"].to_s.gsub("&fmt=srv3", ""),
-            language: caption.dig("name", "runs", 0, "text") || "",
+            url: caption["baseUrl"].gsub("&fmt=srv3", ""),
+            language: PlayerData.label(caption["name"]),
             language_code: language_code,
             is_generated: is_generated,
             translation_languages: transcript_translation_languages
