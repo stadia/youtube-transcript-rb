@@ -178,8 +178,8 @@ module YoutubeRb
           is_generated: @is_generated,
           snippets: snippets
         )
-      rescue Nokogiri::XML::SyntaxError
-        raise YouTubeDataUnparsable, @video_id
+      rescue Nokogiri::XML::SyntaxError => e
+        raise YouTubeDataUnparsable.new(@video_id, "transcript XML: #{e.message.strip[0, 120]}")
       end
 
       # Check if this transcript can be translated
