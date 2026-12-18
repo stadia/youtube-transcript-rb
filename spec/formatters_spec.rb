@@ -174,6 +174,13 @@ RSpec.describe YoutubeRb::Formatters do
 
     it_behaves_like "timestamp rounding", ","
 
+    it "leaves --> in cue text unchanged, unlike WebVTT" do
+      snippets = [YoutubeRb::Transcript::TranscriptSnippet.new(text: "a --> b", start: 0.0, duration: 1.0)]
+      output = formatter.format_transcript(create_transcript(snippets: snippets))
+
+      expect(output).to include("\na --> b\n")
+    end
+
     describe "#format_transcript" do
       let(:result) { formatter.format_transcript(transcript) }
 
@@ -254,13 +261,6 @@ RSpec.describe YoutubeRb::Formatters do
 
       expect(output).to include("00:00:00.000 --> 00:00:01.000\nuse --&gt; to separate times")
       expect(output.scan("-->").size).to eq(1)
-    end
-
-    it "leaves SRT cue text unchanged" do
-      snippets = [YoutubeRb::Transcript::TranscriptSnippet.new(text: "a --> b", start: 0.0, duration: 1.0)]
-      srt = YoutubeRb::Formatters::SRTFormatter.new.format_transcript(create_transcript(snippets: snippets))
-
-      expect(srt).to include("\na --> b\n")
     end
 
     describe "#format_transcript" do
